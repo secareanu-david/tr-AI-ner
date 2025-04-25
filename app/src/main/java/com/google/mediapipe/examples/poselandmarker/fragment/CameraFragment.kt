@@ -127,6 +127,10 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        val overlayView = fragmentCameraBinding.overlay
+        val viewModel: MainViewModel by activityViewModels()
+        viewModel.currentExercise.observe(viewLifecycleOwner) { overlayView.currentExercise = it }
+
         // Initialize our background executor
         backgroundExecutor = Executors.newSingleThreadExecutor()
 

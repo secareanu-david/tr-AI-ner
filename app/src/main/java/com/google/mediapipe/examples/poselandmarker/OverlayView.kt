@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
 import androidx.core.content.ContextCompat
+import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
@@ -37,6 +38,13 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
     }
     private var originalLineColor: Int = Color.RED
 
+    var currentExercise: ExerciseType = ExerciseType.PUSH_UPS
+        set(value) {
+            field = value
+            invalidate() // Redraw when exercise changes
+        }
+    private var exerciseHelper =
+        com.google.mediapipe.examples.poselandmarker.helpers.ExerciseHelper
 
     init {
         initPaints()
@@ -60,6 +68,11 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
         pointPaint.style = Paint.Style.FILL
     }
 
+    fun setExerciseType(exerciseType: ExerciseType) {
+        currentExercise = exerciseType
+        invalidate()
+    }
+
     override fun draw(canvas: Canvas) {
         super.draw(canvas)
         results?.let { poseLandmarkerResult ->
@@ -81,15 +94,11 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
                     connection?.let {
                         val startIdx = it.start()
                         val endIdx = it.end()
+                        val connectionKey = setOf(startIdx, endIdx)
 
-                        // Find if this connection is part of any angle
-                        val angle = angles.entries.firstOrNull { entry ->
-                            entry.key.contains(startIdx) && entry.key.contains(endIdx)
-                        }?.value
-
-                        // Set line color based on angle proximity to 90°
+                        val angle = angles[connectionKey]
                         linePaint.color = angle?.let { a ->
-                            getColorForAngle(a, originalLineColor, Color.GREEN)
+                            getColorForAngle(a, connectionKey)
                         } ?: originalLineColor
 
                         // Draw the connection
@@ -115,21 +124,13 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
 
     private fun calculateAllAngles(landmarks: List<NormalizedLandmark>): Map<Set<Int>, Float> {
         val angles = mutableMapOf<Set<Int>, Float>()
-        val joints = listOf(
-            Triple(23, 11, 13), // Left shoulder
-            Triple(24, 12, 14), // Right shoulder
-            Triple(11, 13, 15), // Left elbow
-            Triple(12, 14, 16), // Right elbow
-            Triple(23, 25, 27), // Left knee
-            Triple(24, 26, 28)  // Right knee
-        )
+        val joints = exerciseHelper.getRelevantJoints(currentExercise)
 
         joints.forEach { (first, mid, end) ->
             landmarks.getOrNull(first)?.let { f ->
                 landmarks.getOrNull(mid)?.let { m ->
                     landmarks.getOrNull(end)?.let { e ->
                         val angle = calculateAngle(f, m, e)
-                        // Store both connections for this angle
                         angles[setOf(first, mid)] = angle
                         angles[setOf(mid, end)] = angle
                     }
@@ -139,9 +140,15 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
         return angles
     }
 
-    private fun getColorForAngle(angle: Float, startColor: Int, endColor: Int): Int {
-        val proximity = 1 - (abs(angle - 90) / 90).coerceIn(0f, 1f)
-        return interpolateColor(startColor, endColor, proximity)
+    private fun getColorForAngle(angle: Float, connection: Set<Int>): Int {
+        val targetAngle = exerciseHelper.getTargetAngleForConnection(currentExercise, connection)
+        val maxDeviation = exerciseHelper.getMaxDeviation(currentExercise, connection)
+
+        // Calculate proximity based on acceptable deviation range
+        val deviation = abs(angle - targetAngle)
+        val proximity = 1 - (deviation / maxDeviation).coerceIn(0f, 1f)
+
+        return interpolateColor(originalLineColor, Color.GREEN, proximity)
     }
 
     private fun interpolateColor(startColor: Int, endColor: Int, ratio: Float): Int {
@@ -164,24 +171,19 @@ class OverlayView(context: Context?, attrs: AttributeSet?) :
     }
 
     private fun drawJointAngles(canvas: Canvas, landmarks: List<NormalizedLandmark>) {
-        val joints = listOf(
-            Triple(23, 11, 13), // Left shoulder
-            Triple(24, 12, 14), // Right shoulder
-            Triple(11, 13, 15), // Left elbow
-            Triple(12, 14, 16), // Right elbow
-            Triple(23, 25, 27), // Left knee
-            Triple(24, 26, 28)  // Right knee
-        )
-
-        joints.forEach { (firstIdx, midIdx, endIdx) ->
+        exerciseHelper.getRelevantJoints(currentExercise).forEach { (firstIdx, midIdx, endIdx) ->
             val first = landmarks.getOrNull(firstIdx)
             val mid = landmarks.getOrNull(midIdx)
             val end = landmarks.getOrNull(endIdx)
 
             if (first != null && mid != null && end != null) {
                 val angle = calculateAngle(first, mid, end)
+                val target = exerciseHelper.getTargetAngleForJoint(currentExercise, midIdx)
                 val x = mid.x() * imageWidth * scaleFactor
                 val y = mid.y() * imageHeight * scaleFactor
+
+                // Change text color based on accuracy
+                anglePaint.color = if (abs(angle - target) <= 10) Color.GREEN else Color.YELLOW
                 canvas.drawText("%.0f°".format(angle), x, y + 50, anglePaint)
             }
         }

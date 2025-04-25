@@ -24,6 +24,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.camera.core.ImageProxy
+import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.framework.image.MPImage
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
@@ -45,7 +46,9 @@ class PoseLandmarkerHelper(
     var runningMode: RunningMode = RunningMode.IMAGE,
     val context: Context,
     // this listener is only used when running in RunningMode.LIVE_STREAM
-    val poseLandmarkerHelperListener: LandmarkerListener? = null
+    val poseLandmarkerHelperListener: LandmarkerListener? = null,
+
+    var currentExercise: ExerciseType = ExerciseType.PUSH_UPS
 ) {
 
     // For this example this needs to be a var so it can be reset on changes.

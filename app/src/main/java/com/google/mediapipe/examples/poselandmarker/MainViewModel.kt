@@ -15,7 +15,10 @@
  */
 package com.google.mediapipe.examples.poselandmarker
 
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
 
 class MainViewModel : ViewModel() {
 
@@ -40,6 +43,10 @@ class MainViewModel : ViewModel() {
         get() =
             _minPosePresenceConfidence
 
+    private val _currentExercise = MutableLiveData<ExerciseType>(ExerciseType.PUSH_UPS)
+
+    val currentExercise: LiveData<ExerciseType> get() = _currentExercise
+
     fun setDelegate(delegate: Int) {
         _delegate = delegate
     }
@@ -58,5 +65,9 @@ class MainViewModel : ViewModel() {
 
     fun setModel(model: Int) {
         _model = model
+    }
+
+    fun setExerciseType(exerciseType: ExerciseType) {
+        _currentExercise.value = exerciseType
     }
 }
