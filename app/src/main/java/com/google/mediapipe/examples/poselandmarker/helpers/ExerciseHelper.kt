@@ -19,7 +19,7 @@ object ExerciseHelper {
     fun getTargetAngle(ex: ExerciseType, joint: String): Float = when (ex) {
         ExerciseType.PUSH_UPS -> when (joint.lowercase()) {
             "elbow"    -> 90f
-            "shoulder" -> 160f
+            "shoulder" -> 10f
             else       -> 180f
         }
         ExerciseType.SQUATS -> when (joint.lowercase()) {
@@ -70,7 +70,7 @@ object ExerciseHelper {
         angles: List<Triple<String, Float, Offset>>,
         ex: ExerciseType
     ): Pair<String, InstructionBox> {
-        val lines = mutableListOf<String>()
+        val lines = mutableSetOf<String>()
         val threshold = 10f
         angles.forEach { (name, angle, _) ->
             val joint = name.split(" ").last().lowercase()

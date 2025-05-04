@@ -16,6 +16,7 @@ import kotlin.math.*
 class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
 
     private var results: PoseLandmarkerResult? = null
+    private var lastUpdateTime = 0L
 
     private val pointPaint = Paint().apply {
         color = Color.YELLOW
@@ -202,14 +203,18 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         imageWidth: Int,
         runningMode: RunningMode
     ) {
+        val currentTime = System.currentTimeMillis()
+        if (currentTime - lastUpdateTime < 1000) return  // skip update if too soon
+
+        lastUpdateTime = currentTime
         this.results = results
         this.imageWidth = imageWidth
         this.imageHeight = imageHeight
         scaleFactor = when (runningMode) {
             RunningMode.IMAGE, RunningMode.VIDEO ->
-                min(width.toFloat() / imageWidth, height.toFloat() / imageHeight)
+                min(width.toFloat()/imageWidth, height.toFloat()/imageHeight)
             RunningMode.LIVE_STREAM ->
-                max(width.toFloat() / imageWidth, height.toFloat() / imageHeight)
+                max(width.toFloat()/imageWidth, height.toFloat()/imageHeight)
         }
         invalidate()
     }
