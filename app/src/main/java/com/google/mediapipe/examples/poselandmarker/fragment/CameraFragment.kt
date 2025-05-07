@@ -127,9 +127,22 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val overlayView = fragmentCameraBinding.overlay
-        val viewModel: MainViewModel by activityViewModels()
-        viewModel.currentExercise.observe(viewLifecycleOwner) { overlayView.currentExercise = it }
+        val overlayView = fragmentCameraBinding.overlayView
+        val repText    = fragmentCameraBinding.repCountText
+        overlayView.setOnRepCountChangedListener { count ->
+            activity?.runOnUiThread { repText.text = "REPS: $count" }
+        }
+
+        fragmentCameraBinding.root.post {
+            val parent = fragmentCameraBinding.root
+            val yPos = parent.height * 0.33f
+            repText.y = yPos
+            repText.x = (parent.width  - repText.width)  / 2f
+        }
+
+
+        viewModel.currentExercise.observe(viewLifecycleOwner) { exerciseType ->
+            overlayView.currentExercise = exerciseType }
 
         // Initialize our background executor
         backgroundExecutor = Executors.newSingleThreadExecutor()
@@ -296,7 +309,7 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
                 poseLandmarkerHelper.clearPoseLandmarker()
                 poseLandmarkerHelper.setupPoseLandmarker()
             }
-            fragmentCameraBinding.overlay.clear()
+            fragmentCameraBinding.overlayView.clear()
         }
     }
 
@@ -389,7 +402,7 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
                     String.format("%d ms", resultBundle.inferenceTime)
 
                 // Pass necessary information to OverlayView for drawing on the canvas
-                fragmentCameraBinding.overlay.setResults(
+                fragmentCameraBinding.overlayView.setResults(
                     resultBundle.results.first(),
                     resultBundle.inputImageHeight,
                     resultBundle.inputImageWidth,
@@ -397,7 +410,7 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
                 )
 
                 // Force a redraw
-                fragmentCameraBinding.overlay.invalidate()
+                fragmentCameraBinding.overlayView.invalidate()
             }
         }
     }

@@ -2,48 +2,18 @@ package com.google.mediapipe.examples.poselandmarker.helpers
 
 import androidx.compose.ui.geometry.Offset
 import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
-import com.google.mediapipe.examples.poselandmarker.models.InstructionBox
 
 object ExerciseHelper {
-
     /** Joint index → human-readable name. */
     fun jointNameForIndex(b: Int): String = when (b) {
-        13, 14 -> "Elbow"
-        25, 26 -> "Knee"
-        11, 12 -> "Shoulder"
-        23, 24 -> "Hip"
-        else   -> "Joint"
+        13, 14 -> "elbow"
+        25, 26 -> "knee"
+        11, 12 -> "shoulder"
+        23, 24 -> "hip"
+        else   -> "joint"
     }
 
-    /** Target angles per exercise & joint. */
-    fun getTargetAngle(ex: ExerciseType, joint: String): Float = when (ex) {
-        ExerciseType.PUSH_UPS -> when (joint.lowercase()) {
-            "elbow"    -> 90f
-            "shoulder" -> 10f
-            else       -> 180f
-        }
-        ExerciseType.SQUATS -> when (joint.lowercase()) {
-            "knee" -> 90f
-            "hip"  -> 140f
-            else   -> 180f
-        }
-        ExerciseType.PULL_UPS -> when (joint.lowercase()) {
-            "elbow"    -> 90f
-            "shoulder" -> 45f
-            else       -> 180f
-        }
-    }
-
-    fun getTargetAngleForConnection(ex: ExerciseType, conn: Set<Int>) =
-        when {
-            conn.any { it in listOf(13, 14) } -> getTargetAngle(ex, "elbow")
-            conn.any { it in listOf(25, 26) } -> getTargetAngle(ex, "knee")
-            conn.any { it in listOf(11, 12) } -> getTargetAngle(ex, "shoulder")
-            conn.any { it in listOf(23, 24) } -> getTargetAngle(ex, "hip")
-            else                              -> 180f
-        }
-
-    /** Joints to track per exercise: (first, mid, end). */
+    /** Which triples to track per exercise. */
     fun getRelevantJoints(ex: ExerciseType) = when (ex) {
         ExerciseType.PUSH_UPS -> listOf(
             Triple(11, 13, 15), Triple(12, 14, 16),  // elbows
@@ -57,37 +27,59 @@ object ExerciseHelper {
             Triple(11, 13, 15), Triple(12, 14, 16),  // elbows
             Triple(23, 11, 13), Triple(24, 12, 14)   // shoulders
         )
-    }
-
-    fun getMaxDeviation(ex: ExerciseType) = when (ex) {
-        ExerciseType.PUSH_UPS -> 30f
-        ExerciseType.SQUATS  -> 25f
-        ExerciseType.PULL_UPS-> 20f
-    }
-
-    /** Returns instruction text and a bounding box. */
-    fun giveInstructions(
-        angles: List<Triple<String, Float, Offset>>,
-        ex: ExerciseType
-    ): Pair<String, InstructionBox> {
-        val lines = mutableSetOf<String>()
-        val threshold = 10f
-        angles.forEach { (name, angle, _) ->
-            val joint = name.split(" ").last().lowercase()
-            val target = getTargetAngle(ex, joint)
-            when {
-                angle < target - threshold -> lines += "Straighten your $joint"
-                angle > target + threshold -> lines += "Bend your $joint"
-            }
-        }
-        if (lines.isEmpty()) lines += "Good form!"
-        val text = lines.joinToString("\n")
-        val box = InstructionBox(
-            text    = text,
-            position= Offset(50f, 150f),
-            width   = 500f,
-            height  = 100f + lines.size * 45f
+        ExerciseType.BICEP_CURLS -> listOf(
+            Triple(11, 13, 15), Triple(12, 14, 16)   // elbows
         )
-        return text to box
+    }
+
+    /** How much angle deviation we tolerate. */
+    fun getMaxDeviation(ex: ExerciseType) = when (ex) {
+        ExerciseType.PUSH_UPS   -> 30f
+        ExerciseType.SQUATS     -> 25f
+        ExerciseType.PULL_UPS   -> 20f
+        ExerciseType.BICEP_CURLS-> 25f
+    }
+
+    /** Finish‐position target angle for a single connection (used for coloring). */
+    fun getFinishTargetAngleForConnection(
+        ex: ExerciseType,
+        conn: Set<Int>
+    ): Float {
+        val name = jointNameForIndex(conn.first { it in listOf(11,12,13,14,23,24,25,26) })
+        return ex.getFinishTargetAngle(name)
+    }
+
+    /** Start‐position target angle for rep‐counter logic. */
+    fun getStartTargetAngleForConnection(
+        ex: ExerciseType,
+        conn: Set<Int>
+    ): Float {
+        val name = jointNameForIndex(conn.first { it in listOf(11,12,13,14,23,24,25,26) })
+        return ex.getStartTargetAngle(name)
+    }
+
+    /**
+     * @param inStartPhase  true if we’re still looking for the start‐pose;
+     *                      false if we’ve already hit start and now want the finish-pose.
+     */
+    fun getFirstInstruction(
+        angles: List<Triple<String, Float, Offset>>,
+        ex: ExerciseType,
+        inStartPhase: Boolean
+    ): String {
+        // use exercise‐specific tolerance here:
+        val threshold = getMaxDeviation(ex)
+        val targetFn = if (inStartPhase)
+            { joint: String -> ex.getStartTargetAngle(joint) }
+        else
+            { joint: String -> ex.getFinishTargetAngle(joint) }
+
+        for ((name, angle, _) in angles) {
+            val joint = name.lowercase()
+            val target = targetFn(joint)
+            if (angle < target - threshold) return "Straighten your $joint"
+            if (angle > target + threshold) return "Bend your $joint"
+        }
+        return if (inStartPhase) "Start the exercise" else "Go back to starting position"
     }
 }

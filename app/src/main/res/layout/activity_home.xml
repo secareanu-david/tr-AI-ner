@@ -1,15 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
-    <LinearLayout
+    android:layout_height="match_parent"
+    android:background="@color/appBlack">
 
+    <!-- 1) Full-screen background animation behind everything -->
+    <com.airbnb.lottie.LottieAnimationView
+        android:id="@+id/bgAnim"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:lottie_rawRes="@raw/background_animation"
+        app:lottie_autoPlay="true"
+        app:lottie_loop="true"
+        android:scaleType="centerCrop"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"/>
+
+    <!-- 2) Your existing content container on top -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:gravity="center"
-        android:padding="32dp"
-        android:background="@color/cardview_dark_background">
+        android:padding="32dp">
+
+        <!-- Lottie animated header -->
+        <com.airbnb.lottie.LottieAnimationView
+            android:id="@+id/headerAnim"
+            android:layout_width="200dp"
+            android:layout_height="200dp"
+            app:lottie_rawRes="@raw/dumbell_animation"
+            app:lottie_autoPlay="true"
+            app:lottie_loop="true"/>
 
         <TextView
             android:layout_width="wrap_content"
@@ -18,7 +45,8 @@
             android:textSize="32sp"
             android:textColor="@color/white"
             android:textStyle="bold"
-            android:layout_marginBottom="48dp" />
+            android:layout_marginTop="70dp"
+            android:layout_marginBottom="48dp"/>
 
         <Button
             android:id="@+id/btn_start"
@@ -31,6 +59,6 @@
             android:backgroundTint="@color/accentColor"
             android:textColor="@color/white"
             android:elevation="8dp"/>
-
     </LinearLayout>
+
 </androidx.constraintlayout.widget.ConstraintLayout>

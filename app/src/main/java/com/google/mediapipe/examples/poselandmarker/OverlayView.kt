@@ -6,6 +6,7 @@ import android.util.AttributeSet
 import android.view.View
 import androidx.compose.ui.geometry.Offset
 import com.google.mediapipe.examples.poselandmarker.helpers.ExerciseHelper
+import com.google.mediapipe.examples.poselandmarker.helpers.TtsHelper
 import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
 import com.google.mediapipe.examples.poselandmarker.models.InstructionBox
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
@@ -16,52 +17,47 @@ import kotlin.math.*
 class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
 
     private var results: PoseLandmarkerResult? = null
-    private var lastUpdateTime = 0L
+    private var lastSpokenInstruction = ""
+    private var repCount = 0
+    private var inStartPosition = false
 
+    // Paints
     private val pointPaint = Paint().apply {
-        color = Color.YELLOW
-        strokeWidth = LANDMARK_STROKE_WIDTH
-        style = Paint.Style.FILL
+        color = Color.YELLOW; strokeWidth = LANDMARK_STROKE_WIDTH; style = Paint.Style.FILL
     }
     private val linePaint = Paint().apply {
-        color = Color.RED
-        strokeWidth = LANDMARK_STROKE_WIDTH
-        style = Paint.Style.STROKE
+        strokeWidth = LANDMARK_STROKE_WIDTH; style = Paint.Style.STROKE
     }
+    private val anglePaint = Paint().apply {
+        color = Color.YELLOW; textSize = 40f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER
+    }
+    private val instructionPaint = Paint().apply {
+        color = Color.WHITE; textSize = 40f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.LEFT
+    }
+    private val boxPaint = Paint().apply {
+        color = Color.argb(200, 0, 0, 0); style = Paint.Style.FILL
+    }
+
+    // Image scaling
     private var scaleFactor = 1f
     private var imageWidth = 1
     private var imageHeight = 1
 
-    // Paint for angle text
-    private val anglePaint = Paint().apply {
-        color = Color.YELLOW
-        textSize = 40f
-        typeface = Typeface.DEFAULT_BOLD
-        textAlign = Paint.Align.CENTER
-    }
-
-    // Paints for instruction box
-    private val instructionPaint = Paint().apply {
-        color = Color.WHITE
-        textSize = 40f
-        typeface = Typeface.DEFAULT_BOLD
-        textAlign = Paint.Align.LEFT
-    }
-    private val boxPaint = Paint().apply {
-        color = Color.argb(200, 0, 0, 0)
-        style = Paint.Style.FILL
-    }
-
-    // Selected exercise
     var currentExercise: ExerciseType = ExerciseType.PUSH_UPS
         set(value) {
             field = value
+            repCount = 0
+            inStartPosition = false
             invalidate()
         }
 
-    /**
-     * Clears any existing results and redraws empty overlay.
-     */
+    private var repCountListener: ((Int) -> Unit)? = null
+
+    /** Clients can set this to get updates whenever repCount changes */
+    fun setOnRepCountChangedListener(listener: (Int) -> Unit) {
+        repCountListener = listener
+    }
+
     fun clear() {
         results = null
         invalidate()
@@ -69,16 +65,44 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        results?.let { result ->
-            for (landmarks in result.landmarks()) {
-                val anglesMap = calculateAllAngles(landmarks)
-                val currentAngles = getCurrentAnglesList(landmarks)
-                val (instructionText, instructionBox) =
-                    ExerciseHelper.giveInstructions(currentAngles, currentExercise)
 
-                drawLandmarksAndConnections(canvas, landmarks, anglesMap)
-                drawJointAngles(canvas, landmarks)
-                drawInstructionBox(canvas, instructionBox, instructionText)
+        results?.landmarks()?.forEach { landmarks ->
+            // 1) compute angles once
+            val anglesMap  = calculateAllAngles(landmarks)
+            val anglesList = getCurrentAnglesList(landmarks)
+
+            // 2) compute the instruction once
+            val instructionText = ExerciseHelper.getFirstInstruction(
+                anglesList,
+                currentExercise,
+                inStartPhase = !inStartPosition
+            )
+
+            // 3) detect rep-transitions based on that same instruction
+            detectRep(instructionText)
+
+            // 4) TTS
+            if (instructionText != lastSpokenInstruction) {
+                TtsHelper.speak(instructionText)
+                lastSpokenInstruction = instructionText
+            }
+
+            // 5) drawing
+            drawLandmarksAndConnections(canvas, landmarks, anglesMap)
+            drawJointAngles(canvas, landmarks)
+            drawInstructionBox(canvas, instructionText)
+        }
+    }
+
+    private fun detectRep(instruction: String) {
+        when (instruction) {
+            "Start the exercise" -> {
+                inStartPosition = true
+            }
+            "Go back to starting position" -> {
+                repCount += 1
+                repCountListener?.invoke(repCount)
+                inStartPosition = false
             }
         }
     }
@@ -90,25 +114,22 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
     ) {
         for ((first, mid, end) in ExerciseHelper.getRelevantJoints(currentExercise)) {
             val connections = listOf(setOf(first, mid), setOf(mid, end))
-            for (connectionKey in connections) {
-                val angle = anglesMap[connectionKey] ?: continue
-                val target = ExerciseHelper.getTargetAngleForConnection(currentExercise, connectionKey)
+            for (conn in connections) {
+                val angle = anglesMap[conn] ?: continue
+                val target = ExerciseHelper.getFinishTargetAngleForConnection(currentExercise, conn)
                 val deviation = abs(angle - target)
-                linePaint.color = if (deviation <= ExerciseHelper.getMaxDeviation(currentExercise)) {
-                    Color.GREEN
-                } else {
-                    Color.RED
-                }
+                linePaint.color = if (deviation <= ExerciseHelper.getMaxDeviation(currentExercise)) Color.GREEN
+                else Color.RED
 
-                val idxList = connectionKey.toList()
-                val startLm = landmarks.getOrNull(idxList[0])
-                val endLm = landmarks.getOrNull(idxList[1])
-                if (startLm != null && endLm != null) {
+                val idx = conn.toList()
+                val lmStart = landmarks.getOrNull(idx[0])
+                val lmEnd = landmarks.getOrNull(idx[1])
+                if (lmStart != null && lmEnd != null) {
                     canvas.drawLine(
-                        startLm.x() * imageWidth * scaleFactor,
-                        startLm.y() * imageHeight * scaleFactor,
-                        endLm.x() * imageWidth * scaleFactor,
-                        endLm.y() * imageHeight * scaleFactor,
+                        lmStart.x() * imageWidth * scaleFactor,
+                        lmStart.y() * imageHeight * scaleFactor,
+                        lmEnd.x() * imageWidth * scaleFactor,
+                        lmEnd.y() * imageHeight * scaleFactor,
                         linePaint
                     )
                 }
@@ -125,9 +146,11 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
             val m = landmarks.getOrNull(mid) ?: return@forEach
             val e = landmarks.getOrNull(end) ?: return@forEach
             val angle = calculateAngle(f, m, e)
-            anglePaint.color = if (abs(angle - ExerciseHelper.getTargetAngleForConnection(currentExercise, setOf(first, mid))) <=
-                ExerciseHelper.getMaxDeviation(currentExercise)
-            ) Color.GREEN else Color.YELLOW
+            val deviation = abs(angle - ExerciseHelper.getFinishTargetAngleForConnection(
+                currentExercise, setOf(first, mid)
+            ))
+            anglePaint.color = if (deviation <= ExerciseHelper.getMaxDeviation(currentExercise)) Color.GREEN
+            else Color.YELLOW
 
             canvas.drawText(
                 "%.0f°".format(angle),
@@ -138,23 +161,11 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         }
     }
 
-    private fun drawInstructionBox(
-        canvas: Canvas,
-        box: InstructionBox,
-        text: String
-    ) {
-        canvas.drawRect(
-            box.position.x,
-            box.position.y,
-            box.position.x + box.width,
-            box.position.y + box.height,
-            boxPaint
-        )
-        var y = box.position.y + 50f
-        text.split("\n").forEach { line ->
-            canvas.drawText(line, box.position.x + 20f, y, instructionPaint)
-            y += 45f
-        }
+    private fun drawInstructionBox(canvas: Canvas, text: String) {
+        val box = InstructionBox( text = text, position = Offset(50f,150f), width = 500f, height = 145f)
+        canvas.drawRect(box.position.x, box.position.y,
+            box.position.x + box.width, box.position.y + box.height, boxPaint)
+        canvas.drawText(text, box.position.x + 20f, box.position.y + 50f, instructionPaint)
     }
 
     private fun calculateAllAngles(
@@ -173,13 +184,12 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         landmarks: List<NormalizedLandmark>
     ): List<Triple<String, Float, Offset>> {
         return ExerciseHelper.getRelevantJoints(currentExercise).map { (a, b, c) ->
-            val jointName = ExerciseHelper.jointNameForIndex(b)
-            val angle = calculateAngle(landmarks[a], landmarks[b], landmarks[c])
-            val pos = Offset(
-                landmarks[b].x() * imageWidth * scaleFactor,
-                landmarks[b].y() * imageHeight * scaleFactor
+            Triple(
+                ExerciseHelper.jointNameForIndex(b).capitalize(),
+                calculateAngle(landmarks[a], landmarks[b], landmarks[c]),
+                Offset(landmarks[b].x() * imageWidth * scaleFactor,
+                    landmarks[b].y() * imageHeight * scaleFactor)
             )
-            Triple(jointName, angle, pos)
         }
     }
 
@@ -203,23 +213,21 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         imageWidth: Int,
         runningMode: RunningMode
     ) {
-        val currentTime = System.currentTimeMillis()
-        if (currentTime - lastUpdateTime < 1000) return  // skip update if too soon
-
-        lastUpdateTime = currentTime
+        val now = System.currentTimeMillis()
+        if (now - lastUpdateTime < 1000) return
+        lastUpdateTime = now
         this.results = results
         this.imageWidth = imageWidth
         this.imageHeight = imageHeight
         scaleFactor = when (runningMode) {
-            RunningMode.IMAGE, RunningMode.VIDEO ->
-                min(width.toFloat()/imageWidth, height.toFloat()/imageHeight)
-            RunningMode.LIVE_STREAM ->
-                max(width.toFloat()/imageWidth, height.toFloat()/imageHeight)
+            RunningMode.IMAGE, RunningMode.VIDEO -> min(width.toFloat()/imageWidth, height.toFloat()/imageHeight)
+            RunningMode.LIVE_STREAM           -> max(width.toFloat()/imageWidth, height.toFloat()/imageHeight)
         }
         invalidate()
     }
 
     companion object {
         private const val LANDMARK_STROKE_WIDTH = 8f
+        private var lastUpdateTime = 0L
     }
 }
