@@ -58,16 +58,11 @@ object ExerciseHelper {
         return ex.getStartTargetAngle(name)
     }
 
-    /**
-     * @param inStartPhase  true if we’re still looking for the start‐pose;
-     *                      false if we’ve already hit start and now want the finish-pose.
-     */
     fun getFirstInstruction(
         angles: List<Triple<String, Float, Offset>>,
         ex: ExerciseType,
         inStartPhase: Boolean
     ): String {
-        // use exercise‐specific tolerance here:
         val threshold = getMaxDeviation(ex)
         val targetFn = if (inStartPhase)
             { joint: String -> ex.getStartTargetAngle(joint) }
@@ -80,6 +75,6 @@ object ExerciseHelper {
             if (angle < target - threshold) return "Straighten your $joint"
             if (angle > target + threshold) return "Bend your $joint"
         }
-        return if (inStartPhase) "Start the exercise" else "Go back to starting position"
+        return if (inStartPhase) "Start the exercise" else "Good Form! Go back to starting position"
     }
 }

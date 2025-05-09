@@ -2,6 +2,7 @@ package com.google.mediapipe.examples.poselandmarker
 
 import android.content.Context
 import android.graphics.*
+import android.media.SoundPool
 import android.util.AttributeSet
 import android.view.View
 import androidx.compose.ui.geometry.Offset
@@ -20,6 +21,13 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
     private var lastSpokenInstruction = ""
     private var repCount = 0
     private var inStartPosition = false
+
+    private val soundPool: SoundPool = SoundPool.Builder().setMaxStreams(1).build()
+    private var soundId: Int = 0
+
+    init {
+        soundId = soundPool.load(context, R.raw.success_sound, 1)
+    }
 
     // Paints
     private val pointPaint = Paint().apply {
@@ -101,6 +109,7 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
             }
             "Go back to starting position" -> {
                 repCount += 1
+                soundPool.play(soundId, 1f, 1f, 0, 0, 1f)
                 repCountListener?.invoke(repCount)
                 inStartPosition = false
             }
@@ -224,6 +233,10 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
             RunningMode.LIVE_STREAM           -> max(width.toFloat()/imageWidth, height.toFloat()/imageHeight)
         }
         invalidate()
+    }
+
+    fun releaseSound() {
+        soundPool.release()
     }
 
     companion object {

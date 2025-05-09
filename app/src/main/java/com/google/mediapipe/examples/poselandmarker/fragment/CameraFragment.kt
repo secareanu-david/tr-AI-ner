@@ -425,4 +425,10 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
             }
         }
     }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        val overlayView = fragmentCameraBinding.overlayView
+        overlayView.releaseSound()
+    }
 }
