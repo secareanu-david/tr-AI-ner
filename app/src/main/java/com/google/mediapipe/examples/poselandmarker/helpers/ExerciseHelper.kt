@@ -13,6 +13,14 @@ object ExerciseHelper {
         else   -> "joint"
     }
 
+    /** Leg landmarks indices */
+    private val LEG_LANDMARKS = setOf(
+        23, 24, // hips
+        25, 26, // knees
+        27, 28, // ankles
+        29, 30, 31, 32 // feet
+    )
+
     /** Which triples to track per exercise. */
     fun getRelevantJoints(ex: ExerciseType) = when (ex) {
         ExerciseType.PUSH_UPS -> listOf(
@@ -30,6 +38,19 @@ object ExerciseHelper {
         ExerciseType.BICEP_CURLS -> listOf(
             Triple(11, 13, 15), Triple(12, 14, 16)   // elbows
         )
+    }
+
+    /** Get all unique joint indices needed for an exercise */
+    fun getAllRequiredJointIndices(ex: ExerciseType): Set<Int> {
+        return getRelevantJoints(ex).flatMap { triple ->
+            listOf(triple.first, triple.second, triple.third)
+        }.toSet()
+    }
+
+    /** Check if any leg landmark is not visible */
+    fun isAnyLegLandmarkSeen(visibleJoints: Set<Int>): Boolean {
+        // Check if any leg landmark is missing
+        return LEG_LANDMARKS.any { it in visibleJoints }
     }
 
     /** How much angle deviation we tolerate. */
@@ -61,8 +82,14 @@ object ExerciseHelper {
     fun getFirstInstruction(
         angles: List<Triple<String, Float, Offset>>,
         ex: ExerciseType,
-        inStartPhase: Boolean
+        inStartPhase: Boolean,
+        visibleJoints: Set<Int> = emptySet() // Parameter for visible joints
     ): String {
+        // Check if any leg landmark is seen
+        if (isAnyLegLandmarkSeen(visibleJoints)) {
+            return "Step back!"
+        }
+
         val threshold = getMaxDeviation(ex)
         val targetFn = if (inStartPhase)
             { joint: String -> ex.getStartTargetAngle(joint) }

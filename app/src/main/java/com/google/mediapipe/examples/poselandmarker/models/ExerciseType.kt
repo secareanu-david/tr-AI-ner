@@ -46,7 +46,7 @@ enum class ExerciseType(val id: Int) {
         }
         SQUATS -> when (joint) {
             "knee" -> 90f
-            "hip"  -> 140f
+            "hip"  -> 70f
             else   -> 180f
         }
         PULL_UPS -> when (joint) {
