@@ -1,52 +1,68 @@
 package com.google.mediapipe.examples.poselandmarker
 
 import android.content.Context
-import android.graphics.*
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.media.SoundPool
 import android.util.AttributeSet
 import android.view.View
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.font.Typeface
 import com.google.mediapipe.examples.poselandmarker.helpers.ExerciseHelper
 import com.google.mediapipe.examples.poselandmarker.helpers.TtsHelper
 import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
-import com.google.mediapipe.examples.poselandmarker.models.InstructionBox
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarkerResult
-import kotlin.math.*
+import kotlin.math.acos
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sqrt
 
 class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
 
     private var results: PoseLandmarkerResult? = null
-    private var lastSpokenInstruction = ""
     private var repCount = 0
     private var inStartPosition = false
 
-    private val soundPool: SoundPool = SoundPool.Builder().setMaxStreams(1).build()
-    private var soundId: Int = 0
+    // cooldowns
+    private var lastPositionChangeTime = 0L
+    private val positionCooldown = 1_000L
+    private var lastInstructionChangeTime = 0L
+    private val instructionCooldown = 1_500L
 
-    init {
-        soundId = soundPool.load(context, R.raw.success_sound, 1)
+    // the instruction we last sent
+    private var displayedInstruction = ""
+
+    // listeners
+    private var repCountListener: ((Int) -> Unit)? = null
+    private var instructionListener: ((String) -> Unit)? = null
+
+    fun setOnRepCountChangedListener(listener: (Int) -> Unit) {
+        repCountListener = listener
+    }
+    fun setOnInstructionChangedListener(listener: (String) -> Unit) {
+        instructionListener = listener
     }
 
-    // Paints
-    private val pointPaint = Paint().apply {
-        color = Color.YELLOW; strokeWidth = LANDMARK_STROKE_WIDTH; style = Paint.Style.FILL
-    }
+    // audio
+    private val soundPool = SoundPool.Builder().setMaxStreams(1).build()
+    private val soundId = soundPool.load(context, R.raw.success_sound, 1)
+
+    // drawing
     private val linePaint = Paint().apply {
-        strokeWidth = LANDMARK_STROKE_WIDTH; style = Paint.Style.STROKE
+        strokeWidth = LANDMARK_STROKE_WIDTH
+        style = Paint.Style.STROKE
     }
     private val anglePaint = Paint().apply {
-        color = Color.YELLOW; textSize = 40f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER
-    }
-    private val instructionPaint = Paint().apply {
-        color = Color.WHITE; textSize = 40f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.LEFT
-    }
-    private val boxPaint = Paint().apply {
-        color = Color.argb(200, 0, 0, 0); style = Paint.Style.FILL
+        textSize = 40f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        textAlign = Paint.Align.CENTER
     }
 
-    // Image scaling
+    // sizing
     private var scaleFactor = 1f
     private var imageWidth = 1
     private var imageHeight = 1
@@ -56,15 +72,10 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
             field = value
             repCount = 0
             inStartPosition = false
-            invalidate()
+            lastPositionChangeTime = 0L
+            lastInstructionChangeTime = 0L
+            displayedInstruction = ""
         }
-
-    private var repCountListener: ((Int) -> Unit)? = null
-
-    /** Clients can set this to get updates whenever repCount changes */
-    fun setOnRepCountChangedListener(listener: (Int) -> Unit) {
-        repCountListener = listener
-    }
 
     fun clear() {
         results = null
@@ -75,45 +86,54 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         super.onDraw(canvas)
 
         results?.landmarks()?.forEach { landmarks ->
-            // 1) compute angles once
-            val anglesMap  = calculateAllAngles(landmarks)
-            val anglesList = getCurrentAnglesList(landmarks)
+            val now = System.currentTimeMillis()
 
-            // 2) compute the instruction once
-            val instructionText = ExerciseHelper.getFirstInstruction(
+            // generate the next instruction
+            val anglesList = getCurrentAnglesList(landmarks)
+            val candidate = ExerciseHelper.getFirstInstruction(
                 anglesList,
                 currentExercise,
                 inStartPhase = !inStartPosition
             )
 
-            // 3) detect rep-transitions based on that same instruction
-            detectRep(instructionText)
-
-            // 4) TTS
-            if (instructionText != lastSpokenInstruction) {
-                TtsHelper.speak(instructionText)
-                lastSpokenInstruction = instructionText
+            // if it’s new AND cooldown has passed → send it
+            if (candidate != displayedInstruction &&
+                now - lastInstructionChangeTime > instructionCooldown
+            ) {
+                displayedInstruction = candidate
+                lastInstructionChangeTime = now
+                handleInstruction(candidate)
             }
 
-            // 5) drawing
+            // always draw skeleton & angles
+            val anglesMap = calculateAllAngles(landmarks)
             drawLandmarksAndConnections(canvas, landmarks, anglesMap)
             drawJointAngles(canvas, landmarks)
-            drawInstructionBox(canvas, instructionText)
         }
     }
 
-    private fun detectRep(instruction: String) {
-        when (instruction) {
+    private fun handleInstruction(instr: String) {
+        val now = System.currentTimeMillis()
+        when (instr) {
             "Start the exercise" -> {
-                inStartPosition = true
+                if (!inStartPosition && now - lastPositionChangeTime > positionCooldown) {
+                    inStartPosition = true
+                    lastPositionChangeTime = now
+                }
             }
-            "Go back to starting position" -> {
-                repCount += 1
-                soundPool.play(soundId, 1f, 1f, 0, 0, 1f)
-                repCountListener?.invoke(repCount)
-                inStartPosition = false
+            "Good Form! Go back to starting position" -> {
+                if (inStartPosition && now - lastPositionChangeTime > positionCooldown) {
+                    repCount++
+                    soundPool.play(soundId, 1f, 1f, 0, 0, 1f)
+                    repCountListener?.invoke(repCount)
+                    inStartPosition = false
+                    lastPositionChangeTime = now
+                }
             }
         }
+        instructionListener?.invoke(instr)
+        (context as? MainActivity)?.viewModel?.setCurrentInstruction(instr)
+        TtsHelper.speak(instr)
     }
 
     private fun drawLandmarksAndConnections(
@@ -121,46 +141,38 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         landmarks: List<NormalizedLandmark>,
         anglesMap: Map<Set<Int>, Float>
     ) {
-        for ((first, mid, end) in ExerciseHelper.getRelevantJoints(currentExercise)) {
-            val connections = listOf(setOf(first, mid), setOf(mid, end))
-            for (conn in connections) {
-                val angle = anglesMap[conn] ?: continue
+        ExerciseHelper.getRelevantJoints(currentExercise).forEach { (a, b, c) ->
+            listOf(setOf(a, b), setOf(b, c)).forEach { conn ->
+                val angle = anglesMap[conn] ?: return@forEach
                 val target = ExerciseHelper.getFinishTargetAngleForConnection(currentExercise, conn)
                 val deviation = abs(angle - target)
-                linePaint.color = if (deviation <= ExerciseHelper.getMaxDeviation(currentExercise)) Color.GREEN
-                else Color.RED
+                linePaint.color = if (deviation <= ExerciseHelper.getMaxDeviation(currentExercise)) Color.GREEN else Color.RED
 
-                val idx = conn.toList()
-                val lmStart = landmarks.getOrNull(idx[0])
-                val lmEnd = landmarks.getOrNull(idx[1])
-                if (lmStart != null && lmEnd != null) {
-                    canvas.drawLine(
-                        lmStart.x() * imageWidth * scaleFactor,
-                        lmStart.y() * imageHeight * scaleFactor,
-                        lmEnd.x() * imageWidth * scaleFactor,
-                        lmEnd.y() * imageHeight * scaleFactor,
-                        linePaint
-                    )
+                val (i, j) = conn.toList()
+                landmarks.getOrNull(i)?.let { start ->
+                    landmarks.getOrNull(j)?.let { end ->
+                        canvas.drawLine(
+                            start.x() * imageWidth * scaleFactor,
+                            start.y() * imageHeight * scaleFactor,
+                            end.x() * imageWidth * scaleFactor,
+                            end.y() * imageHeight * scaleFactor,
+                            linePaint
+                        )
+                    }
                 }
             }
         }
     }
 
-    private fun drawJointAngles(
-        canvas: Canvas,
-        landmarks: List<NormalizedLandmark>
-    ) {
-        ExerciseHelper.getRelevantJoints(currentExercise).forEach { (first, mid, end) ->
-            val f = landmarks.getOrNull(first) ?: return@forEach
-            val m = landmarks.getOrNull(mid) ?: return@forEach
-            val e = landmarks.getOrNull(end) ?: return@forEach
+    private fun drawJointAngles(canvas: Canvas, landmarks: List<NormalizedLandmark>) {
+        ExerciseHelper.getRelevantJoints(currentExercise).forEach { (a, b, c) ->
+            val f = landmarks.getOrNull(a) ?: return@forEach
+            val m = landmarks.getOrNull(b) ?: return@forEach
+            val e = landmarks.getOrNull(c) ?: return@forEach
             val angle = calculateAngle(f, m, e)
-            val deviation = abs(angle - ExerciseHelper.getFinishTargetAngleForConnection(
-                currentExercise, setOf(first, mid)
-            ))
-            anglePaint.color = if (deviation <= ExerciseHelper.getMaxDeviation(currentExercise)) Color.GREEN
-            else Color.YELLOW
-
+            val target = ExerciseHelper.getFinishTargetAngleForConnection(currentExercise, setOf(a, b))
+            val deviation = abs(angle - target)
+            anglePaint.color = if (deviation <= ExerciseHelper.getMaxDeviation(currentExercise)) Color.GREEN else Color.YELLOW
             canvas.drawText(
                 "%.0f°".format(angle),
                 m.x() * imageWidth * scaleFactor,
@@ -170,37 +182,23 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         }
     }
 
-    private fun drawInstructionBox(canvas: Canvas, text: String) {
-        val box = InstructionBox( text = text, position = Offset(50f,150f), width = 500f, height = 145f)
-        canvas.drawRect(box.position.x, box.position.y,
-            box.position.x + box.width, box.position.y + box.height, boxPaint)
-        canvas.drawText(text, box.position.x + 20f, box.position.y + 50f, instructionPaint)
+    private fun calculateAllAngles(landmarks: List<NormalizedLandmark>): Map<Set<Int>, Float> {
+        return ExerciseHelper.getRelevantJoints(currentExercise).flatMap { (a, b, c) ->
+            val ang = calculateAngle(landmarks[a], landmarks[b], landmarks[c])
+            listOf(setOf(a, b) to ang, setOf(b, c) to ang)
+        }.toMap()
     }
 
-    private fun calculateAllAngles(
-        landmarks: List<NormalizedLandmark>
-    ): Map<Set<Int>, Float> {
-        val map = mutableMapOf<Set<Int>, Float>()
-        ExerciseHelper.getRelevantJoints(currentExercise).forEach { (a, b, c) ->
-            val angle = calculateAngle(landmarks[a], landmarks[b], landmarks[c])
-            map[setOf(a, b)] = angle
-            map[setOf(b, c)] = angle
-        }
-        return map
-    }
-
-    private fun getCurrentAnglesList(
-        landmarks: List<NormalizedLandmark>
-    ): List<Triple<String, Float, Offset>> {
-        return ExerciseHelper.getRelevantJoints(currentExercise).map { (a, b, c) ->
+    private fun getCurrentAnglesList(landmarks: List<NormalizedLandmark>) =
+        ExerciseHelper.getRelevantJoints(currentExercise).map { (a, b, c) ->
             Triple(
                 ExerciseHelper.jointNameForIndex(b).capitalize(),
                 calculateAngle(landmarks[a], landmarks[b], landmarks[c]),
-                Offset(landmarks[b].x() * imageWidth * scaleFactor,
+                androidx.compose.ui.geometry.Offset(
+                    landmarks[b].x() * imageWidth * scaleFactor,
                     landmarks[b].y() * imageHeight * scaleFactor)
             )
         }
-    }
 
     private fun calculateAngle(
         f: NormalizedLandmark,
@@ -223,21 +221,21 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         runningMode: RunningMode
     ) {
         val now = System.currentTimeMillis()
-        if (now - lastUpdateTime < 1000) return
+        if (now - lastUpdateTime < 1_000) return
         lastUpdateTime = now
         this.results = results
         this.imageWidth = imageWidth
         this.imageHeight = imageHeight
         scaleFactor = when (runningMode) {
-            RunningMode.IMAGE, RunningMode.VIDEO -> min(width.toFloat()/imageWidth, height.toFloat()/imageHeight)
-            RunningMode.LIVE_STREAM           -> max(width.toFloat()/imageWidth, height.toFloat()/imageHeight)
+            RunningMode.IMAGE, RunningMode.VIDEO ->
+                min(width.toFloat() / imageWidth, height.toFloat() / imageHeight)
+            RunningMode.LIVE_STREAM ->
+                max(width.toFloat() / imageWidth, height.toFloat() / imageHeight)
         }
         invalidate()
     }
 
-    fun releaseSound() {
-        soundPool.release()
-    }
+    fun releaseSound() = soundPool.release()
 
     companion object {
         private const val LANDMARK_STROKE_WIDTH = 8f
