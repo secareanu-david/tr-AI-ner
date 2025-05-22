@@ -1,17 +1,14 @@
 package com.google.mediapipe.examples.poselandmarker.models
 
-enum class ExerciseType(val id: Int) {
-    PUSH_UPS(0),
-    SQUATS(1),
-    PULL_UPS(2),
-    BICEP_CURLS(3);
+enum class ExerciseType(val id: Int, val displayName: String) {
+    PUSH_UPS(0, "Push Ups"),
+    SQUATS(1, "Squats"),
+    PULL_UPS(2, "Pull Ups"),
+    BICEP_CURLS(3, "Bicep Curls");
 
     companion object {
         fun fromId(id: Int) = values().first { it.id == id }
     }
-
-    /** Human‐readable joint names */
-    private fun joints() = listOf("elbow", "shoulder", "hip", "knee")
 
     /** Start‐position target angles (standing up / arms straight). */
     fun getStartTargetAngle(joint: String): Float = when (this) {

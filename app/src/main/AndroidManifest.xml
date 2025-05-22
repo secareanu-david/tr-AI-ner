@@ -54,6 +54,10 @@
             android:value="true" />
         </activity>
 
+        <activity android:name=".ExerciseInfoActivity"
+            android:label="Exercise Info"
+            android:theme="@style/Theme.AppCompat.NoActionBar" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true">

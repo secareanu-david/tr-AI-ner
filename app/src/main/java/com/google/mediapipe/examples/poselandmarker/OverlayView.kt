@@ -4,16 +4,17 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.media.SoundPool
 import android.util.AttributeSet
 import android.view.View
-import androidx.compose.ui.text.font.Typeface
 import com.google.mediapipe.examples.poselandmarker.helpers.ExerciseHelper
 import com.google.mediapipe.examples.poselandmarker.helpers.TtsHelper
 import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarkerResult
+import java.util.Locale
 import kotlin.math.acos
 import kotlin.math.abs
 import kotlin.math.max
@@ -43,21 +44,19 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
     fun setOnRepCountChangedListener(listener: (Int) -> Unit) {
         repCountListener = listener
     }
-    fun setOnInstructionChangedListener(listener: (String) -> Unit) {
-        instructionListener = listener
-    }
 
     // audio
     private val soundPool = SoundPool.Builder().setMaxStreams(1).build()
     private val soundId = soundPool.load(context, R.raw.success_sound, 1)
 
     // drawing
-    private val linePaint = Paint().apply {
-        strokeWidth = LANDMARK_STROKE_WIDTH
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeWidth = 12f
         style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
     }
-    private val anglePaint = Paint().apply {
-        textSize = 40f
+    private val anglePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 36f
         typeface = android.graphics.Typeface.DEFAULT_BOLD
         textAlign = Paint.Align.CENTER
     }
@@ -88,28 +87,78 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         results?.landmarks()?.forEach { landmarks ->
             val now = System.currentTimeMillis()
 
-            // generate the next instruction
+            // generate instruction
             val anglesList = getCurrentAnglesList(landmarks)
             val candidate = ExerciseHelper.getFirstInstruction(
                 anglesList,
                 currentExercise,
                 inStartPhase = !inStartPosition
             )
-
-            // if it’s new AND cooldown has passed → send it
-            if (candidate != displayedInstruction &&
-                now - lastInstructionChangeTime > instructionCooldown
-            ) {
+            if (candidate != displayedInstruction && now - lastInstructionChangeTime > instructionCooldown) {
                 displayedInstruction = candidate
                 lastInstructionChangeTime = now
                 handleInstruction(candidate)
             }
 
-            // always draw skeleton & angles
+            // draw improved skeleton
             val anglesMap = calculateAllAngles(landmarks)
-            drawLandmarksAndConnections(canvas, landmarks, anglesMap)
+            drawSmoothConnections(canvas, landmarks, anglesMap)
             drawJointAngles(canvas, landmarks)
         }
+    }
+
+    private fun drawSmoothConnections(
+        canvas: Canvas,
+        landmarks: List<NormalizedLandmark>,
+        anglesMap: Map<Set<Int>, Float>
+    ) {
+        val path = Path()
+        ExerciseHelper.getRelevantJoints(currentExercise).forEach { (a, b, c) ->
+            val maxDev = ExerciseHelper.getMaxDeviation(currentExercise)
+            listOf(setOf(a, b), setOf(b, c)).forEach { conn ->
+                val angle = anglesMap[conn] ?: return@forEach
+                val target = ExerciseHelper.getFinishTargetAngleForConnection(currentExercise, conn)
+                val deviation = abs(angle - target)
+                val ratio = (deviation / maxDev).coerceIn(0f, 1f)
+                linePaint.color = blendColors(Color.GREEN, Color.RED, ratio)
+
+                val (i, j) = conn.toList()
+                val start = landmarks.getOrNull(i)
+                val end = landmarks.getOrNull(j)
+                if (start != null && end != null) {
+                    path.reset()
+                    path.moveTo(start.x() * imageWidth * scaleFactor, start.y() * imageHeight * scaleFactor)
+                    path.lineTo(end.x() * imageWidth * scaleFactor, end.y() * imageHeight * scaleFactor)
+                    canvas.drawPath(path, linePaint)
+                }
+            }
+        }
+    }
+
+    private fun drawJointAngles(canvas: Canvas, landmarks: List<NormalizedLandmark>) {
+        ExerciseHelper.getRelevantJoints(currentExercise).forEach { (a, b, c) ->
+            val middle = landmarks.getOrNull(b) ?: return@forEach
+            val angle = calculateAngle(landmarks[a], middle, landmarks[c])
+            val target = ExerciseHelper.getFinishTargetAngleForConnection(currentExercise, setOf(a, b))
+            val deviation = abs(angle - target)
+            val ratio = (deviation / ExerciseHelper.getMaxDeviation(currentExercise)).coerceIn(0f,1f)
+            anglePaint.color = blendColors(Color.GREEN, Color.YELLOW, ratio)
+            canvas.drawText(
+                "%.0f°".format(angle),
+                middle.x() * imageWidth * scaleFactor,
+                middle.y() * imageHeight * scaleFactor - 20f,
+                anglePaint
+            )
+        }
+    }
+
+    private fun blendColors(startColor: Int, endColor: Int, ratio: Float): Int {
+        val inv = 1 - ratio
+        val a = (Color.alpha(startColor) * inv + Color.alpha(endColor) * ratio).toInt()
+        val r = (Color.red(startColor) * inv + Color.red(endColor) * ratio).toInt()
+        val g = (Color.green(startColor) * inv + Color.green(endColor) * ratio).toInt()
+        val b = (Color.blue(startColor) * inv + Color.blue(endColor) * ratio).toInt()
+        return Color.argb(a, r, g, b)
     }
 
     private fun handleInstruction(instr: String) {
@@ -136,52 +185,6 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         TtsHelper.speak(instr)
     }
 
-    private fun drawLandmarksAndConnections(
-        canvas: Canvas,
-        landmarks: List<NormalizedLandmark>,
-        anglesMap: Map<Set<Int>, Float>
-    ) {
-        ExerciseHelper.getRelevantJoints(currentExercise).forEach { (a, b, c) ->
-            listOf(setOf(a, b), setOf(b, c)).forEach { conn ->
-                val angle = anglesMap[conn] ?: return@forEach
-                val target = ExerciseHelper.getFinishTargetAngleForConnection(currentExercise, conn)
-                val deviation = abs(angle - target)
-                linePaint.color = if (deviation <= ExerciseHelper.getMaxDeviation(currentExercise)) Color.GREEN else Color.RED
-
-                val (i, j) = conn.toList()
-                landmarks.getOrNull(i)?.let { start ->
-                    landmarks.getOrNull(j)?.let { end ->
-                        canvas.drawLine(
-                            start.x() * imageWidth * scaleFactor,
-                            start.y() * imageHeight * scaleFactor,
-                            end.x() * imageWidth * scaleFactor,
-                            end.y() * imageHeight * scaleFactor,
-                            linePaint
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    private fun drawJointAngles(canvas: Canvas, landmarks: List<NormalizedLandmark>) {
-        ExerciseHelper.getRelevantJoints(currentExercise).forEach { (a, b, c) ->
-            val f = landmarks.getOrNull(a) ?: return@forEach
-            val m = landmarks.getOrNull(b) ?: return@forEach
-            val e = landmarks.getOrNull(c) ?: return@forEach
-            val angle = calculateAngle(f, m, e)
-            val target = ExerciseHelper.getFinishTargetAngleForConnection(currentExercise, setOf(a, b))
-            val deviation = abs(angle - target)
-            anglePaint.color = if (deviation <= ExerciseHelper.getMaxDeviation(currentExercise)) Color.GREEN else Color.YELLOW
-            canvas.drawText(
-                "%.0f°".format(angle),
-                m.x() * imageWidth * scaleFactor,
-                m.y() * imageHeight * scaleFactor + 50f,
-                anglePaint
-            )
-        }
-    }
-
     private fun calculateAllAngles(landmarks: List<NormalizedLandmark>): Map<Set<Int>, Float> {
         return ExerciseHelper.getRelevantJoints(currentExercise).flatMap { (a, b, c) ->
             val ang = calculateAngle(landmarks[a], landmarks[b], landmarks[c])
@@ -192,7 +195,8 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
     private fun getCurrentAnglesList(landmarks: List<NormalizedLandmark>) =
         ExerciseHelper.getRelevantJoints(currentExercise).map { (a, b, c) ->
             Triple(
-                ExerciseHelper.jointNameForIndex(b).capitalize(),
+                ExerciseHelper.jointNameForIndex(b)
+                    .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }, // may cause some issues
                 calculateAngle(landmarks[a], landmarks[b], landmarks[c]),
                 androidx.compose.ui.geometry.Offset(
                     landmarks[b].x() * imageWidth * scaleFactor,
@@ -238,7 +242,6 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
     fun releaseSound() = soundPool.release()
 
     companion object {
-        private const val LANDMARK_STROKE_WIDTH = 8f
         private var lastUpdateTime = 0L
     }
 }

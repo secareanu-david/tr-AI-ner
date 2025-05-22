@@ -28,7 +28,7 @@ object TtsHelper : TextToSpeech.OnInitListener {
     /** Speak the given text if TTS is ready */
     fun speak(text: String) {
         if (!ready) return
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "TTS_ID")
+        tts?.speak(text, TextToSpeech.QUEUE_ADD, null, "TTS_ID")
     }
 
     /** Release TTS resources */

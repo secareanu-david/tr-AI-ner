@@ -4,8 +4,8 @@ import android.content.Intent
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.widget.Button
-import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
 import android.view.animation.AnimationUtils
+import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
 
 class ExerciseSelectionActivity : AppCompatActivity() {
 
@@ -27,24 +27,24 @@ class ExerciseSelectionActivity : AppCompatActivity() {
             btn.startAnimation(fadeIn)
         }
 
-        // Set up click listeners
+        // Set up click listeners to go to info screen
         pushUpsBtn.setOnClickListener {
-            launchMainActivity(ExerciseType.PUSH_UPS)
+            launchInfoActivity(ExerciseType.PUSH_UPS)
         }
         squatsBtn.setOnClickListener {
-            launchMainActivity(ExerciseType.SQUATS)
+            launchInfoActivity(ExerciseType.SQUATS)
         }
         pullUpsBtn.setOnClickListener {
-            launchMainActivity(ExerciseType.PULL_UPS)
+            launchInfoActivity(ExerciseType.PULL_UPS)
         }
-        bicepCurlsBtn.setOnClickListener(){
-            launchMainActivity(ExerciseType.BICEP_CURLS)
+        bicepCurlsBtn.setOnClickListener {
+            launchInfoActivity(ExerciseType.BICEP_CURLS)
         }
     }
 
-    private fun launchMainActivity(exerciseType: ExerciseType) {
-        Intent(this, MainActivity::class.java).apply {
-            putExtra("EXERCISE_TYPE", exerciseType.id)
+    private fun launchInfoActivity(exerciseType: ExerciseType) {
+        Intent(this, ExerciseInfoActivity::class.java).apply {
+            putExtra(ExerciseInfoActivity.EXTRA_EXERCISE_TYPE, exerciseType.id)
             startActivity(this)
         }
     }
