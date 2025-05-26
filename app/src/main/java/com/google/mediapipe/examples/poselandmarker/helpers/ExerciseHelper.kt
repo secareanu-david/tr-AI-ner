@@ -38,6 +38,8 @@ object ExerciseHelper {
         ExerciseType.BICEP_CURLS -> listOf(
             Triple(11, 13, 15), Triple(12, 14, 16)   // elbows
         )
+
+        ExerciseType.WORKOUT -> TODO()
     }
 
     /** Get all unique joint indices needed for an exercise */
@@ -59,6 +61,7 @@ object ExerciseHelper {
         ExerciseType.SQUATS     -> 25f
         ExerciseType.PULL_UPS   -> 20f
         ExerciseType.BICEP_CURLS-> 25f
+        ExerciseType.WORKOUT -> TODO()
     }
 
     /** Finish‐position target angle for a single connection (used for coloring). */

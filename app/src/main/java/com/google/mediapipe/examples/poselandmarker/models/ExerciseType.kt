@@ -4,7 +4,8 @@ enum class ExerciseType(val id: Int, val displayName: String) {
     PUSH_UPS(0, "Push Ups"),
     SQUATS(1, "Squats"),
     PULL_UPS(2, "Pull Ups"),
-    BICEP_CURLS(3, "Bicep Curls");
+    BICEP_CURLS(3, "Bicep Curls"),
+    WORKOUT(4, "Workout");
 
     companion object {
         fun fromId(id: Int) = values().first { it.id == id }
@@ -32,6 +33,8 @@ enum class ExerciseType(val id: Int, val displayName: String) {
             "shoulder" -> 0f
             else       -> 180f
         }
+
+        WORKOUT -> TODO()
     }
 
     /** Finish‐position target angles (top of curl / bottom of squat / lowest push-up). */
@@ -56,5 +59,7 @@ enum class ExerciseType(val id: Int, val displayName: String) {
             "shoulder" -> 10f   // slight shoulder movement
             else       -> 180f
         }
+
+        WORKOUT -> TODO()
     }
 }

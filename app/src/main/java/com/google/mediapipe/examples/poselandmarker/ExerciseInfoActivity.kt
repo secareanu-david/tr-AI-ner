@@ -45,5 +45,6 @@ class ExerciseInfoActivity : AppCompatActivity() {
         ExerciseType.BICEP_CURLS -> R.drawable.standing_man
         ExerciseType.SQUATS      -> R.drawable.standing_man
         ExerciseType.PUSH_UPS    -> R.drawable.pushups_man
+        ExerciseType.WORKOUT -> R.drawable.standing_man
     }
 }

@@ -37,6 +37,17 @@
         app:layout_constraintEnd_toEndOf="parent">
 
         <Button
+            android:id="@+id/btn_workout"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Workout"
+            android:textSize="25sp"
+            android:layout_margin="8dp"
+            android:backgroundTint="@color/accentColor"
+            android:textColor="@color/white"/>
+
+        <Button
             android:id="@+id/btn_pushups"
             style="?attr/materialButtonOutlinedStyle"
             android:layout_width="match_parent"
