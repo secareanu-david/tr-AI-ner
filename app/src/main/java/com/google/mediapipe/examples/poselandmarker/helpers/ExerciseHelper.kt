@@ -38,8 +38,10 @@ object ExerciseHelper {
         ExerciseType.BICEP_CURLS -> listOf(
             Triple(11, 13, 15), Triple(12, 14, 16)   // elbows
         )
-
-        ExerciseType.WORKOUT -> TODO()
+        ExerciseType.WORKOUT -> listOf(
+            Triple(11, 13, 15), Triple(12, 14, 16),
+            Triple(23, 25, 27), Triple(24, 26, 28)
+        ) // mock combination of upper and lower body
     }
 
     /** Get all unique joint indices needed for an exercise */
@@ -57,11 +59,11 @@ object ExerciseHelper {
 
     /** How much angle deviation we tolerate. */
     fun getMaxDeviation(ex: ExerciseType) = when (ex) {
-        ExerciseType.PUSH_UPS   -> 30f
-        ExerciseType.SQUATS     -> 25f
-        ExerciseType.PULL_UPS   -> 20f
-        ExerciseType.BICEP_CURLS-> 25f
-        ExerciseType.WORKOUT -> TODO()
+        ExerciseType.PUSH_UPS    -> 30f
+        ExerciseType.SQUATS      -> 25f
+        ExerciseType.PULL_UPS    -> 20f
+        ExerciseType.BICEP_CURLS -> 25f
+        ExerciseType.WORKOUT     -> 30f // mock value
     }
 
     /** Finish‐position target angle for a single connection (used for coloring). */
@@ -86,7 +88,7 @@ object ExerciseHelper {
         angles: List<Triple<String, Float, Offset>>,
         ex: ExerciseType,
         inStartPhase: Boolean,
-        visibleJoints: Set<Int> = emptySet() // Parameter for visible joints
+        visibleJoints: Set<Int> = emptySet()
     ): String {
         // Check if any leg landmark is seen
         if (isAnyLegLandmarkSeen(visibleJoints)) {

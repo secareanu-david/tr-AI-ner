@@ -95,6 +95,14 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
                 // Make sure we’ve initialized our buffers…
                 if (!::inputArray.isInitialized || !::outputArray.isInitialized) return
 
+                val requiredIndices = listOf(11, 13, 15, 17, 23, 25, 27, 29)
+
+                if (requiredIndices.any { i ->
+                        i >= landmarks.size || landmarks[i].visibility().get() < 0.5f
+                    }) {
+                    return  // Skip inference
+                }
+
                 // 1) Grab raw angles (no array alloc—just locals)
                 val rawShoulder = PoseUtils.calculateAngle(landmarks[11], landmarks[13], landmarks[15])
                 val rawElbow   = PoseUtils.calculateAngle(landmarks[13], landmarks[15], landmarks[17])
@@ -110,14 +118,14 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
                 // 3) Run inference
                 tflite.run(inputArray, outputArray)
 
-// 4) Read out the results
+                // 4) Read out the results
                 val probs   = outputArray[0]
                 val maxIdx  = probs.indices.maxByOrNull { probs[it] } ?: -1
                 val predict = labels[maxIdx]
                 val conf    = probs[maxIdx]
 
-// 5) Threshold + debounce
-                if (conf > 0.6f) {
+                // 5) Threshold + debounce
+                if (conf > 0.8f) {
                     // Match your displayedInstruction logic…
                     if (predict != displayedInstruction && now - lastInstructionChangeTime > instructionCooldown) {
                         displayedInstruction = predict

@@ -33,8 +33,13 @@ enum class ExerciseType(val id: Int, val displayName: String) {
             "shoulder" -> 0f
             else       -> 180f
         }
-
-        WORKOUT -> TODO()
+        WORKOUT -> when (joint) {
+            "elbow"    -> 180f
+            "shoulder" -> 60f
+            "knee"     -> 180f
+            "hip"      -> 180f
+            else       -> 180f
+        }
     }
 
     /** Finish‐position target angles (top of curl / bottom of squat / lowest push-up). */
@@ -55,11 +60,16 @@ enum class ExerciseType(val id: Int, val displayName: String) {
             else       -> 180f
         }
         BICEP_CURLS -> when (joint) {
-            "elbow"    -> 40f   // arm curled close to chest
-            "shoulder" -> 10f   // slight shoulder movement
+            "elbow"    -> 40f
+            "shoulder" -> 10f
             else       -> 180f
         }
-
-        WORKOUT -> TODO()
+        WORKOUT -> when (joint) {
+            "elbow"    -> 90f
+            "shoulder" -> 10f
+            "knee"     -> 90f
+            "hip"      -> 70f
+            else       -> 180f
+        }
     }
 }
