@@ -2,6 +2,8 @@ package com.google.mediapipe.examples.poselandmarker.helpers
 
 import androidx.compose.ui.geometry.Offset
 import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
+import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
+import kotlin.math.abs
 
 object ExerciseHelper {
     /** Joint index → human-readable name. */
@@ -41,7 +43,7 @@ object ExerciseHelper {
         ExerciseType.WORKOUT -> listOf(
             Triple(11, 13, 15), Triple(12, 14, 16),
             Triple(23, 25, 27), Triple(24, 26, 28)
-        ) // mock combination of upper and lower body
+        )
     }
 
     /** Get all unique joint indices needed for an exercise */
@@ -108,5 +110,19 @@ object ExerciseHelper {
             if (angle > target + threshold) return "Bend your $joint"
         }
         return if (inStartPhase) "Start the exercise" else "Good Form! Go back to starting position"
+    }
+
+    fun getTorsoOrientation(
+        hip: NormalizedLandmark,
+        shoulder: NormalizedLandmark,
+        thresholdRatio: Float = 1.0f
+    ): String {
+        val dx = shoulder.x() - hip.x()
+        val dy = shoulder.y() - hip.y()
+        return if (abs(dx) > abs(dy) * thresholdRatio) {
+            "HORIZONTAL"
+        } else {
+            "VERTICAL"
+        }
     }
 }
