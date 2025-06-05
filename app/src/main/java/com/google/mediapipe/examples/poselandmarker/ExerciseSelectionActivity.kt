@@ -17,17 +17,21 @@ class ExerciseSelectionActivity : AppCompatActivity() {
         val fadeIn = AnimationUtils.loadAnimation(this, R.anim.fade_in)
 
         // Find buttons
+        val workoutBtn = findViewById<Button>(R.id.btn_workout)
         val pushUpsBtn = findViewById<Button>(R.id.btn_pushups)
         val squatsBtn  = findViewById<Button>(R.id.btn_squats)
         val pullUpsBtn = findViewById<Button>(R.id.btn_pullups)
         val bicepCurlsBtn = findViewById<Button>(R.id.btn_bicep_curls)
 
         // Start the fade-in on each
-        listOf(pushUpsBtn, squatsBtn, pullUpsBtn, bicepCurlsBtn).forEach { btn ->
+        listOf(workoutBtn,pushUpsBtn, squatsBtn, pullUpsBtn, bicepCurlsBtn).forEach { btn ->
             btn.startAnimation(fadeIn)
         }
 
         // Set up click listeners to go to info screen
+        workoutBtn.setOnClickListener {
+            launchInfoActivity(ExerciseType.WORKOUT)
+        }
         pushUpsBtn.setOnClickListener {
             launchInfoActivity(ExerciseType.PUSH_UPS)
         }
