@@ -5,9 +5,9 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/appBlack">  <!-- Black background at the root -->
+    android:background="@color/appBlack">
 
-    <!-- 1) Full-screen Lottie animation sits over that black background -->
+    <!-- Background Lottie Animation -->
     <com.airbnb.lottie.LottieAnimationView
         android:id="@+id/bgAnim"
         android:layout_width="0dp"
@@ -23,19 +23,19 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"/>
 
-    <!-- 2) Your content container on top, but with a transparent background -->
+    <!-- Content Container -->
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:orientation="vertical"
         android:gravity="center"
-        android:padding="24dp"
         android:background="@android:color/transparent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
+        <!-- Workout Button (remains unchanged) -->
         <Button
             android:id="@+id/btn_workout"
             style="?attr/materialButtonOutlinedStyle"
@@ -47,50 +47,132 @@
             android:backgroundTint="@color/accentColor"
             android:textColor="@color/white"/>
 
-        <Button
-            android:id="@+id/btn_pushups"
-            style="?attr/materialButtonOutlinedStyle"
+        <!-- Scrollable Image Buttons Container -->
+        <ScrollView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Push-ups"
-            android:textSize="25sp"
-            android:layout_margin="8dp"
-            android:backgroundTint="@color/accentColor"
-            android:textColor="@color/white"/>
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:fillViewport="true">
 
-        <Button
-            android:id="@+id/btn_squats"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Squats"
-            android:textSize="25sp"
-            android:layout_margin="8dp"
-            android:backgroundTint="@color/accentColor"
-            android:textColor="@color/white"/>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:paddingHorizontal="5dp">
 
-        <Button
-            android:id="@+id/btn_pullups"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Pull-ups"
-            android:textSize="25sp"
-            android:layout_margin="8dp"
-            android:backgroundTint="@color/accentColor"
-            android:textColor="@color/white"/>
+                <!-- Push-ups Button with Image -->
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="150dp"
+                    android:layout_marginVertical="8dp">
 
-        <Button
-            android:id="@+id/btn_bicep_curls"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Bicep Curls"
-            android:textSize="25sp"
-            android:layout_margin="8dp"
-            android:backgroundTint="@color/accentColor"
-            android:textColor="@color/white"/>
+                    <ImageButton
+                        android:id="@+id/pushups_btn"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="centerCrop"
+                        android:background="@null"
+                        android:src="@drawable/btn_pushups"/>
 
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Push-ups"
+                        android:textSize="25sp"
+                        android:textColor="@color/white"
+                        android:textStyle="bold"
+                        android:layout_centerInParent="true"
+                        android:shadowColor="@color/appBlack"
+                        android:shadowDx="2"
+                        android:shadowDy="2"
+                        android:shadowRadius="4"/>
+                </RelativeLayout>
+
+                <!-- Squats Button with Image -->
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="150dp"
+                    android:layout_marginVertical="8dp">
+
+                    <ImageButton
+                        android:id="@+id/squats_btn"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="centerCrop"
+                        android:background="@null"
+                        android:src="@drawable/btn_squats"/>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Squats"
+                        android:textSize="25sp"
+                        android:textColor="@color/white"
+                        android:textStyle="bold"
+                        android:layout_centerInParent="true"
+                        android:shadowColor="@color/appBlack"
+                        android:shadowDx="2"
+                        android:shadowDy="2"
+                        android:shadowRadius="4"/>
+                </RelativeLayout>
+
+                <!-- Pull-ups Button with Image -->
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="150dp"
+                    android:layout_marginVertical="8dp">
+
+                    <ImageButton
+                        android:id="@+id/pullups_btn"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="centerCrop"
+                        android:background="@null"
+                        android:src="@drawable/btn_pullups"/>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Pull-ups"
+                        android:textSize="25sp"
+                        android:textColor="@color/white"
+                        android:textStyle="bold"
+                        android:layout_centerInParent="true"
+                        android:shadowColor="@color/appBlack"
+                        android:shadowDx="2"
+                        android:shadowDy="2"
+                        android:shadowRadius="4"/>
+                </RelativeLayout>
+
+                <!-- Bicep Curls Button with Image -->
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="150dp"
+                    android:layout_marginVertical="8dp">
+
+                    <ImageButton
+                        android:id="@+id/bicep_curls_btn"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="centerCrop"
+                        android:background="@null"
+                        android:src="@drawable/btn_bicepcurls"/>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Bicep Curls"
+                        android:textSize="25sp"
+                        android:textColor="@color/white"
+                        android:textStyle="bold"
+                        android:layout_centerInParent="true"
+                        android:shadowColor="@color/appBlack"
+                        android:shadowDx="2"
+                        android:shadowDy="2"
+                        android:shadowRadius="4"/>
+                </RelativeLayout>
+            </LinearLayout>
+        </ScrollView>
     </LinearLayout>
-
 </androidx.constraintlayout.widget.ConstraintLayout>

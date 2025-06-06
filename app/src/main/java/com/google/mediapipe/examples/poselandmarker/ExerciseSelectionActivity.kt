@@ -5,6 +5,7 @@ import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.widget.Button
 import android.view.animation.AnimationUtils
+import android.widget.ImageButton
 import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
 
 class ExerciseSelectionActivity : AppCompatActivity() {
@@ -18,10 +19,10 @@ class ExerciseSelectionActivity : AppCompatActivity() {
 
         // Find buttons
         val workoutBtn = findViewById<Button>(R.id.btn_workout)
-        val pushUpsBtn = findViewById<Button>(R.id.btn_pushups)
-        val squatsBtn  = findViewById<Button>(R.id.btn_squats)
-        val pullUpsBtn = findViewById<Button>(R.id.btn_pullups)
-        val bicepCurlsBtn = findViewById<Button>(R.id.btn_bicep_curls)
+        val pushUpsBtn = findViewById<ImageButton>(R.id.pushups_btn)
+        val squatsBtn  = findViewById<ImageButton>(R.id.squats_btn)
+        val pullUpsBtn = findViewById<ImageButton>(R.id.pullups_btn)
+        val bicepCurlsBtn = findViewById<ImageButton>(R.id.bicep_curls_btn)
 
         // Start the fade-in on each
         listOf(workoutBtn,pushUpsBtn, squatsBtn, pullUpsBtn, bicepCurlsBtn).forEach { btn ->
