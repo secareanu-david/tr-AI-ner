@@ -46,13 +46,6 @@ object ExerciseHelper {
         )
     }
 
-    /** Get all unique joint indices needed for an exercise */
-    fun getAllRequiredJointIndices(ex: ExerciseType): Set<Int> {
-        return getRelevantJoints(ex).flatMap { triple ->
-            listOf(triple.first, triple.second, triple.third)
-        }.toSet()
-    }
-
     /** Check if any leg landmark is not visible */
     fun isAnyLegLandmarkSeen(visibleJoints: Set<Int>): Boolean {
         // Check if any leg landmark is missing
@@ -75,15 +68,6 @@ object ExerciseHelper {
     ): Float {
         val name = jointNameForIndex(conn.first { it in listOf(11,12,13,14,23,24,25,26) })
         return ex.getFinishTargetAngle(name)
-    }
-
-    /** Start‐position target angle for rep‐counter logic. */
-    fun getStartTargetAngleForConnection(
-        ex: ExerciseType,
-        conn: Set<Int>
-    ): Float {
-        val name = jointNameForIndex(conn.first { it in listOf(11,12,13,14,23,24,25,26) })
-        return ex.getStartTargetAngle(name)
     }
 
     fun getFirstInstruction(

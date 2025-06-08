@@ -18,7 +18,7 @@ class ExerciseSelectionActivity : AppCompatActivity() {
         val fadeIn = AnimationUtils.loadAnimation(this, R.anim.fade_in)
 
         // Find buttons
-        val workoutBtn = findViewById<Button>(R.id.btn_workout)
+        val workoutBtn = findViewById<ImageButton>(R.id.workout_btn)
         val pushUpsBtn = findViewById<ImageButton>(R.id.pushups_btn)
         val squatsBtn  = findViewById<ImageButton>(R.id.squats_btn)
         val pullUpsBtn = findViewById<ImageButton>(R.id.pullups_btn)

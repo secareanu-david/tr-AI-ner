@@ -35,6 +35,7 @@
         <activity
             android:name=".HomeActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.PersonalTrainer">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -48,7 +49,8 @@
         <!-- Exercise Selection -->
         <activity
             android:name=".ExerciseSelectionActivity"
-            android:theme="@style/Theme.PersonalTrainer">
+            android:theme="@style/Theme.PersonalTrainer"
+            android:launchMode="singleTop">
             <meta-data
             android:name="android.notch_support"
             android:value="true" />
@@ -56,11 +58,13 @@
 
         <activity android:name=".ExerciseInfoActivity"
             android:label="Exercise Info"
-            android:theme="@style/Theme.AppCompat.NoActionBar" />
+            android:theme="@style/Theme.AppCompat.NoActionBar"
+            android:launchMode="singleTop"/>
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
 
             <!-- Declare notch support -->
             <meta-data

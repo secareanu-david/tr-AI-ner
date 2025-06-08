@@ -72,26 +72,16 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
 
     override fun onPause() {
         super.onPause()
-        if(this::poseLandmarkerHelper.isInitialized) {
-            viewModel.setMinPoseDetectionConfidence(poseLandmarkerHelper.minPoseDetectionConfidence)
-            viewModel.setMinPoseTrackingConfidence(poseLandmarkerHelper.minPoseTrackingConfidence)
-            viewModel.setMinPosePresenceConfidence(poseLandmarkerHelper.minPosePresenceConfidence)
-            viewModel.setDelegate(poseLandmarkerHelper.currentDelegate)
-
-            // Close the PoseLandmarkerHelper and release resources
-            backgroundExecutor.execute { poseLandmarkerHelper.clearPoseLandmarker() }
-        }
+        _fragmentCameraBinding?.overlayView?.releaseSound()
     }
 
     override fun onDestroyView() {
+        // Release camera resources first
+        releaseCameraResources()
+
+        // Then null out the binding
         _fragmentCameraBinding = null
         super.onDestroyView()
-
-        // Shut down our background executor
-        backgroundExecutor.shutdown()
-        backgroundExecutor.awaitTermination(
-            Long.MAX_VALUE, TimeUnit.NANOSECONDS
-        )
     }
 
     override fun onCreateView(
@@ -237,8 +227,6 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
     ) {
         activity?.runOnUiThread {
             if (_fragmentCameraBinding != null) {
-//                fragmentCameraBinding.bottomSheetLayout.inferenceTimeVal.text =
-//                    String.format("%d ms", resultBundle.inferenceTime)
 
                 // Pass necessary information to OverlayView for drawing on the canvas
                 fragmentCameraBinding.overlayView.setResults(
@@ -266,10 +254,16 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
 //            }
         }
     }
+    private fun releaseCameraResources() {
+        backgroundExecutor.shutdown()
+        try {
+            backgroundExecutor.awaitTermination(1000, TimeUnit.MILLISECONDS)
+        } catch (e: InterruptedException) {
+            Log.e(TAG, "Error shutting down executor", e)
+        }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        val overlayView = fragmentCameraBinding.overlayView
-        overlayView.releaseSound()
+        if(::poseLandmarkerHelper.isInitialized) {
+            poseLandmarkerHelper.clearPoseLandmarker()
+        }
     }
 }

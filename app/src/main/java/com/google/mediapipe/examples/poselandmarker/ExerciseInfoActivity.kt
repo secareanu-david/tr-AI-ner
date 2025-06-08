@@ -32,11 +32,11 @@ class ExerciseInfoActivity : AppCompatActivity() {
 
         // Next: launch MainActivity
         nextBtn.setOnClickListener {
-            Intent(this, MainActivity::class.java).apply {
+            val intent = Intent(this, MainActivity::class.java).apply {
                 putExtra("EXERCISE_TYPE", typeId)
-                startActivity(this)
-                finish()
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
+            startActivity(intent)
         }
     }
 

@@ -1,12 +1,15 @@
 package com.google.mediapipe.examples.poselandmarker
 
+import android.content.Intent
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.viewModels
+import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.setupWithNavController
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.mediapipe.examples.poselandmarker.databinding.ActivityMainBinding
 import com.google.mediapipe.examples.poselandmarker.helpers.TtsHelper
 import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
@@ -14,6 +17,7 @@ import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
 class MainActivity : AppCompatActivity() {
     private lateinit var activityMainBinding: ActivityMainBinding
     val viewModel : MainViewModel by viewModels()
+    private lateinit var navController: NavController
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,16 +44,23 @@ class MainActivity : AppCompatActivity() {
                 if (instr.isNullOrBlank()) View.GONE else View.VISIBLE
         }
 
+        // Set up navigation
+        val navHostFragment = supportFragmentManager
+            .findFragmentById(R.id.fragment_container) as NavHostFragment
+        navController = navHostFragment.navController
 
-        val navHostFragment =
-            supportFragmentManager.findFragmentById(R.id.fragment_container) as NavHostFragment
-        val navController = navHostFragment.navController
-        activityMainBinding.navigation.setupWithNavController(navController)
+        // Connect BottomNavigationView with NavController
+        findViewById<BottomNavigationView>(R.id.navigation).setupWithNavController(navController)
 
     }
 
     override fun onBackPressed() {
         super.onBackPressed()
+        val intent = Intent(this, ExerciseInfoActivity::class.java).apply {
+            putExtra("EXERCISE_TYPE", intent?.getStringExtra("EXERCISE_TYPE"))
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        startActivity(intent)
         finish()
     }
 

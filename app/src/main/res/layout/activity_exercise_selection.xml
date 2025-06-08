@@ -35,20 +35,39 @@
                 android:gravity="center"
                 android:paddingHorizontal="5dp">
 
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Press to START"
+                    android:textSize="30sp"
+                    android:textColor="@color/white"
+                    android:textStyle="bold"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="50dp"/>
+
                 <RelativeLayout
                     android:layout_width="match_parent"
                     android:layout_height="150dp"
                     android:layout_marginVertical="8dp">
-
                     <ImageButton
                         android:id="@+id/workout_btn"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:scaleType="fitStart"
                         android:background="@null"
-                        android:src="@drawable/btn_workout"/>
+                        android:src="@drawable/btn_workout"
+                        />
 
                 </RelativeLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Or learn exercise: "
+                    android:textSize="30sp"
+                    android:textColor="@color/white"
+                    android:textStyle="bold"
+                    android:layout_gravity="center_horizontal" />
 
                 <!-- Push-ups Button with Image -->
                 <RelativeLayout

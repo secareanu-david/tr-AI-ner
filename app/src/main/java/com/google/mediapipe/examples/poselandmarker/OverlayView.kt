@@ -6,25 +6,17 @@ import android.media.SoundPool
 import android.util.AttributeSet
 import android.view.View
 import com.google.mediapipe.examples.poselandmarker.helpers.DrawingHelper
+import com.google.mediapipe.examples.poselandmarker.helpers.ExerciseClassifierHelper
 import com.google.mediapipe.examples.poselandmarker.helpers.ExerciseHelper
-import com.google.mediapipe.examples.poselandmarker.helpers.ExerciseHelper.getTorsoOrientation
 import com.google.mediapipe.examples.poselandmarker.helpers.TtsHelper
 import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
 import com.google.mediapipe.examples.poselandmarker.utils.PoseUtils
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarkerResult
-import org.json.JSONArray
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import java.util.*
-//For the inference
-import org.tensorflow.lite.Interpreter
-import java.io.FileInputStream
-import java.nio.ByteBuffer
-import java.nio.MappedByteBuffer
-import java.nio.channels.FileChannel
 
 class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
 
@@ -49,12 +41,7 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
     private var imageWidth = 1
     private var imageHeight = 1
 
-    //START For the inference
-    private lateinit var tflite: Interpreter
-    private lateinit var labels: List<String>
-    private lateinit var inputArray: Array<FloatArray>
-    private lateinit var outputArray: Array<FloatArray>
-    //END For the inference
+    private var exerciseClassifier: ExerciseClassifierHelper? = null
 
     var currentExercise: ExerciseType = ExerciseType.PUSH_UPS
         set(value) {
@@ -78,9 +65,7 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (currentExercise == ExerciseType.WORKOUT) {
-            loadTFLiteModel(context)
-            inputArray  = Array(1) { FloatArray(9) }           // 1×9 input
-            outputArray = Array(1) { FloatArray(labels.size) } // 1×N output
+            exerciseClassifier = ExerciseClassifierHelper.create(context)
         }
     }
 
@@ -88,68 +73,60 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         super.onDraw(canvas)
 
         val allPoses = results?.landmarks() ?: return
-        if (allPoses.isEmpty()) {
-            // no person => skip all drawing and inference
-            return
-        }
+        if (allPoses.isEmpty()) return
 
         results?.landmarks()?.forEach { landmarks ->
             val now = System.currentTimeMillis()
 
             if (currentExercise == ExerciseType.WORKOUT) {
+                // Check classifier initialization
+                if (exerciseClassifier == null) return
 
-                // Make sure we’ve initialized our buffers…
-                if (!::inputArray.isInitialized || !::outputArray.isInitialized) return
-
+                // Validate required landmarks
                 val requiredIndices = listOf(11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28)
-
                 if (requiredIndices.any { idx ->
                         idx >= landmarks.size ||
                                 landmarks[idx].visibility().get() < 0.8f ||
                                 landmarks[idx].presence().get() < 0.5f
                     }) {
-                    return  // go on to the next pose
+                    return
                 }
 
-                // 1) Grab raw angles
+                // Calculate angles
                 val rightShoulderAngle = PoseUtils.calculateAngle(landmarks[23], landmarks[11], landmarks[13])
-                val rightElbowAngle   = PoseUtils.calculateAngle(landmarks[11], landmarks[13], landmarks[15])
-                val rightHipAngle     = PoseUtils.calculateAngle(landmarks[11], landmarks[23], landmarks[25])
-                val rightKneeAngle    = PoseUtils.calculateAngle(landmarks[23], landmarks[25], landmarks[27])
+                val rightElbowAngle = PoseUtils.calculateAngle(landmarks[11], landmarks[13], landmarks[15])
+                val rightHipAngle = PoseUtils.calculateAngle(landmarks[11], landmarks[23], landmarks[25])
+                val rightKneeAngle = PoseUtils.calculateAngle(landmarks[23], landmarks[25], landmarks[27])
 
                 val leftShoulderAngle = PoseUtils.calculateAngle(landmarks[24], landmarks[12], landmarks[14])
-                val leftElbowAngle   = PoseUtils.calculateAngle(landmarks[12], landmarks[14], landmarks[16])
-                val leftHipAngle     = PoseUtils.calculateAngle(landmarks[12], landmarks[24], landmarks[26])
-                val leftKneeAngle    = PoseUtils.calculateAngle(landmarks[24], landmarks[26], landmarks[28])
+                val leftElbowAngle = PoseUtils.calculateAngle(landmarks[12], landmarks[14], landmarks[16])
+                val leftHipAngle = PoseUtils.calculateAngle(landmarks[12], landmarks[24], landmarks[26])
+                val leftKneeAngle = PoseUtils.calculateAngle(landmarks[24], landmarks[26], landmarks[28])
 
-                inputArray[0][0] = rightShoulderAngle
-                inputArray[0][1] = rightElbowAngle
-                inputArray[0][2] = rightHipAngle
-                inputArray[0][3] = rightKneeAngle
-                inputArray[0][4] = leftShoulderAngle
-                inputArray[0][5] = leftElbowAngle
-                inputArray[0][6] = leftHipAngle
-                inputArray[0][7] = leftKneeAngle
-                inputArray[0][8] = if (getTorsoOrientation(landmarks[23], landmarks[11]) == "HORIZONTAL") 1f else 0f
-                // 2) Run inference
-                tflite.run(inputArray, outputArray)
+                val isHorizontal = ExerciseHelper.getTorsoOrientation(landmarks[23], landmarks[11]) == "HORIZONTAL"
 
-                // 3) Read out the results
-                val probs   = outputArray[0]
-                val maxIdx  = probs.indices.maxByOrNull { probs[it] } ?: -1
-                val predict = labels[maxIdx]
-                val conf    = probs[maxIdx]
+                // Classify exercise
+                val result = exerciseClassifier!!.classify(
+                    rightShoulderAngle,
+                    rightElbowAngle,
+                    rightHipAngle,
+                    rightKneeAngle,
+                    leftShoulderAngle,
+                    leftElbowAngle,
+                    leftHipAngle,
+                    leftKneeAngle,
+                    isHorizontal
+                )
 
-                // 4) Threshold + debounce
-                if (conf > 0.90f ) { //&& predict != "NaN"
-                    if (predict != displayedInstruction && now - lastInstructionChangeTime > instructionCooldown) {
-                        displayedInstruction = predict
-                        lastInstructionChangeTime = now
-                        handleInstruction("Detected: $predict")
-                    }
+                // Handle result with confidence threshold
+                if (result.confidence > 0.9f && now - lastInstructionChangeTime > instructionCooldown) {
+                    displayedInstruction = "Detected: ${result.label}"
+                    lastInstructionChangeTime = now
+                    handleInstruction(displayedInstruction)
                 }
 
             } else {
+                // Original exercise-specific logic
                 val anglesList = getCurrentAnglesList(landmarks)
                 val candidate = ExerciseHelper.getFirstInstruction(
                     anglesList,
@@ -240,24 +217,9 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
 
     fun releaseSound() = soundPool.release()
 
-    fun loadTFLiteModel(context: Context) {
-        val modelFd = context.assets.openFd("exercise_classifier.tflite")
-        val inputStream = FileInputStream(modelFd.fileDescriptor)
-        val fileChannel = inputStream.channel
-        val startOffset = modelFd.startOffset
-        val declaredLength = modelFd.declaredLength
-        val modelBuffer: MappedByteBuffer = fileChannel.map(FileChannel.MapMode.READ_ONLY, startOffset, declaredLength)
-
-        tflite = Interpreter(modelBuffer)
-
-        val labelStream = context.assets.open("labels.json")
-        val labelBytes = labelStream.readBytes().toString(Charsets.UTF_8)
-        labels = JSONArray(labelBytes).let { arr ->
-            List(arr.length()) { i -> arr.getString(i) }
-        }
-    }
-
-    companion object {
-        private var lastUpdateTime = 0L
+    override fun onDetachedFromWindow() {
+        exerciseClassifier?.close()
+        exerciseClassifier = null
+        super.onDetachedFromWindow()
     }
 }
