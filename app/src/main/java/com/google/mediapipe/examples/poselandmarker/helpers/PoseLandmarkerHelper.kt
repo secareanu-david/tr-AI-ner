@@ -1,4 +1,4 @@
-package com.google.mediapipe.examples.poselandmarker
+package com.google.mediapipe.examples.poselandmarker.helpers
 
 import android.content.Context
 import android.graphics.Bitmap

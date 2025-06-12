@@ -18,8 +18,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
-import androidx.navigation.Navigation
-import com.google.mediapipe.examples.poselandmarker.PoseLandmarkerHelper
+import com.google.mediapipe.examples.poselandmarker.helpers.PoseLandmarkerHelper
 import com.google.mediapipe.examples.poselandmarker.MainViewModel
 import com.google.mediapipe.examples.poselandmarker.R
 import com.google.mediapipe.examples.poselandmarker.databinding.FragmentCameraBinding
@@ -116,6 +115,10 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
         viewModel.currentExercise.observe(viewLifecycleOwner) { exerciseType ->
             overlayView.currentExercise = exerciseType
             }
+
+        viewModel.exerciseList.observe(viewLifecycleOwner) { list ->
+            overlayView.exerciseList = list
+        }
 
         // Initialize our background executor
         backgroundExecutor = Executors.newSingleThreadExecutor()

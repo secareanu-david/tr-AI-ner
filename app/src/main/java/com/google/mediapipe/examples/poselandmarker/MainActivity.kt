@@ -10,8 +10,10 @@ import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.setupWithNavController
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.mediapipe.examples.poselandmarker.ExerciseInfoActivity.Companion.EXTRA_EXERCISE_LIST
 import com.google.mediapipe.examples.poselandmarker.databinding.ActivityMainBinding
 import com.google.mediapipe.examples.poselandmarker.helpers.TtsHelper
+import com.google.mediapipe.examples.poselandmarker.models.ExerciseEntry
 import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
 
 class MainActivity : AppCompatActivity() {
@@ -22,7 +24,6 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Hide the status bar
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN
         window.setFlags(
             WindowManager.LayoutParams.FLAG_FULLSCREEN,
@@ -35,6 +36,9 @@ class MainActivity : AppCompatActivity() {
         val exerciseId = intent.getIntExtra("EXERCISE_TYPE", 0)
         val exerciseType = ExerciseType.fromId(exerciseId)
         viewModel.setExerciseType(exerciseType)
+
+        val entries = intent.getParcelableArrayListExtra<ExerciseEntry>(EXTRA_EXERCISE_LIST)
+        entries?.let { viewModel.setExerciseList(it) }
 
         TtsHelper.init(applicationContext)
 

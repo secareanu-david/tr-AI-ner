@@ -3,6 +3,8 @@ package com.google.mediapipe.examples.poselandmarker
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import com.google.mediapipe.examples.poselandmarker.helpers.PoseLandmarkerHelper
+import com.google.mediapipe.examples.poselandmarker.models.ExerciseEntry
 import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
 
 class MainViewModel : ViewModel() {
@@ -17,7 +19,6 @@ class MainViewModel : ViewModel() {
         .DEFAULT_POSE_PRESENCE_CONFIDENCE
 
     val currentDelegate: Int get() = _delegate
-    val currentModel: Int get() = _model
     val currentMinPoseDetectionConfidence: Float
         get() =
             _minPoseDetectionConfidence
@@ -29,34 +30,22 @@ class MainViewModel : ViewModel() {
             _minPosePresenceConfidence
 
     private val _currentExercise = MutableLiveData<ExerciseType>(ExerciseType.PUSH_UPS)
-
     val currentExercise: LiveData<ExerciseType> get() = _currentExercise
+
+    private val _exerciseList = MutableLiveData<List<ExerciseEntry>>(emptyList())
+    val exerciseList: LiveData<List<ExerciseEntry>> = _exerciseList
 
     private val _currentInstruction = MutableLiveData<String>("")
     val currentInstruction: LiveData<String> get() = _currentInstruction
 
-    fun setDelegate(delegate: Int) {
-        _delegate = delegate
-    }
 
-    fun setMinPoseDetectionConfidence(confidence: Float) {
-        _minPoseDetectionConfidence = confidence
-    }
-
-    fun setMinPoseTrackingConfidence(confidence: Float) {
-        _minPoseTrackingConfidence = confidence
-    }
-
-    fun setMinPosePresenceConfidence(confidence: Float) {
-        _minPosePresenceConfidence = confidence
-    }
-
-    fun setModel(model: Int) {
-        _model = model
-    }
 
     fun setExerciseType(exerciseType: ExerciseType) {
         _currentExercise.value = exerciseType
+    }
+
+    fun setExerciseList(list: List<ExerciseEntry>) {
+        _exerciseList.value = list
     }
 
     fun setCurrentInstruction(instruction: String) {

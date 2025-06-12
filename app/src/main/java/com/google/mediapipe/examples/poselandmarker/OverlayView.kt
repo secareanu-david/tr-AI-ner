@@ -9,6 +9,7 @@ import com.google.mediapipe.examples.poselandmarker.helpers.DrawingHelper
 import com.google.mediapipe.examples.poselandmarker.helpers.ExerciseClassifierHelper
 import com.google.mediapipe.examples.poselandmarker.helpers.ExerciseHelper
 import com.google.mediapipe.examples.poselandmarker.helpers.TtsHelper
+import com.google.mediapipe.examples.poselandmarker.models.ExerciseEntry
 import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
 import com.google.mediapipe.examples.poselandmarker.utils.PoseUtils
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
@@ -53,6 +54,9 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
             displayedInstruction = ""
         }
 
+    var exerciseList: List<ExerciseEntry> = emptyList()
+
+
     fun setOnRepCountChangedListener(listener: (Int) -> Unit) {
         repCountListener = listener
     }
@@ -75,10 +79,9 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         val allPoses = results?.landmarks() ?: return
         if (allPoses.isEmpty()) return
 
-        results?.landmarks()?.forEach { landmarks ->
-            val now = System.currentTimeMillis()
-
-            if (currentExercise.displayName.contains("Workout")) {
+        if (currentExercise.displayName.contains("Workout")) {
+            results?.landmarks()?.forEach { landmarks ->
+                val now = System.currentTimeMillis()
                 // Check classifier initialization
                 if (exerciseClassifier == null) return
 
@@ -93,67 +96,79 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
                 }
 
                 // Calculate angles
-                val rightShoulderAngle = PoseUtils.calculateAngle(landmarks[23], landmarks[11], landmarks[13])
-                val rightElbowAngle = PoseUtils.calculateAngle(landmarks[11], landmarks[13], landmarks[15])
-                val rightHipAngle = PoseUtils.calculateAngle(landmarks[11], landmarks[23], landmarks[25])
-                val rightKneeAngle = PoseUtils.calculateAngle(landmarks[23], landmarks[25], landmarks[27])
+                val rightShoulderAngle =
+                    PoseUtils.calculateAngle(landmarks[23], landmarks[11], landmarks[13])
+                val rightElbowAngle =
+                    PoseUtils.calculateAngle(landmarks[11], landmarks[13], landmarks[15])
+                val rightHipAngle =
+                    PoseUtils.calculateAngle(landmarks[11], landmarks[23], landmarks[25])
+                val rightKneeAngle =
+                    PoseUtils.calculateAngle(landmarks[23], landmarks[25], landmarks[27])
 
-                val leftShoulderAngle = PoseUtils.calculateAngle(landmarks[24], landmarks[12], landmarks[14])
-                val leftElbowAngle = PoseUtils.calculateAngle(landmarks[12], landmarks[14], landmarks[16])
-                val leftHipAngle = PoseUtils.calculateAngle(landmarks[12], landmarks[24], landmarks[26])
-                val leftKneeAngle = PoseUtils.calculateAngle(landmarks[24], landmarks[26], landmarks[28])
+                val leftShoulderAngle =
+                    PoseUtils.calculateAngle(landmarks[24], landmarks[12], landmarks[14])
+                val leftElbowAngle =
+                    PoseUtils.calculateAngle(landmarks[12], landmarks[14], landmarks[16])
+                val leftHipAngle =
+                    PoseUtils.calculateAngle(landmarks[12], landmarks[24], landmarks[26])
+                val leftKneeAngle =
+                    PoseUtils.calculateAngle(landmarks[24], landmarks[26], landmarks[28])
 
-                val isHorizontal = ExerciseHelper.getTorsoOrientation(landmarks[23], landmarks[11]) == "HORIZONTAL"
+                val isHorizontal =
+                    ExerciseHelper.getTorsoOrientation(landmarks[23], landmarks[11]) == "HORIZONTAL"
 
                 if (now - lastInstructionChangeTime > instructionCooldown) {
-                // Classify exercise
-                val result = exerciseClassifier!!.classify(
-                    rightShoulderAngle,
-                    rightElbowAngle,
-                    rightHipAngle,
-                    rightKneeAngle,
-                    leftShoulderAngle,
-                    leftElbowAngle,
-                    leftHipAngle,
-                    leftKneeAngle,
-                    isHorizontal
-                )
+                    // Classify exercise
+                    val result = exerciseClassifier!!.classify(
+                        rightShoulderAngle,
+                        rightElbowAngle,
+                        rightHipAngle,
+                        rightKneeAngle,
+                        leftShoulderAngle,
+                        leftElbowAngle,
+                        leftHipAngle,
+                        leftKneeAngle,
+                        isHorizontal
+                    )
                     displayedInstruction = "Detected: ${result.label}"
                     lastInstructionChangeTime = now
                     handleInstruction(displayedInstruction)
                 }
-
-            } else {
-                // Original exercise-specific logic
-                val anglesList = getCurrentAnglesList(landmarks)
-                val candidate = ExerciseHelper.getFirstInstruction(
-                    anglesList,
-                    currentExercise,
-                    inStartPhase = !inStartPosition
-                )
-
-                if (candidate != displayedInstruction && now - lastInstructionChangeTime > instructionCooldown) {
-                    displayedInstruction = candidate
-                    lastInstructionChangeTime = now
-                    handleInstruction(candidate)
-                }
-
-                val anglesMap = PoseUtils.calculateAllAngles(
-                    landmarks,
-                    ExerciseHelper.getRelevantJoints(currentExercise)
-                )
-
-                DrawingHelper.drawSmoothConnections(
-                    canvas, landmarks, anglesMap, currentExercise,
-                    scaleFactor, imageWidth, imageHeight
-                )
-
-                DrawingHelper.drawJointAngles(
-                    canvas, landmarks, currentExercise,
-                    scaleFactor, imageWidth, imageHeight
-                )
             }
         }
+        else {
+                results?.landmarks()?.forEach { landmarks ->
+                    val now = System.currentTimeMillis()
+                    // Original exercise-specific logic
+                    val anglesList = getCurrentAnglesList(landmarks)
+                    val candidate = ExerciseHelper.getFirstInstruction(
+                        anglesList,
+                        currentExercise,
+                        inStartPhase = !inStartPosition
+                    )
+
+                    if (candidate != displayedInstruction && now - lastInstructionChangeTime > instructionCooldown) {
+                        displayedInstruction = candidate
+                        lastInstructionChangeTime = now
+                        handleInstruction(candidate)
+                    }
+
+                    val anglesMap = PoseUtils.calculateAllAngles(
+                        landmarks,
+                        ExerciseHelper.getRelevantJoints(currentExercise)
+                    )
+
+                    DrawingHelper.drawSmoothConnections(
+                        canvas, landmarks, anglesMap, currentExercise,
+                        scaleFactor, imageWidth, imageHeight
+                    )
+
+                    DrawingHelper.drawJointAngles(
+                        canvas, landmarks, currentExercise,
+                        scaleFactor, imageWidth, imageHeight
+                    )
+                }
+            }
     }
 
     private fun getCurrentAnglesList(landmarks: List<NormalizedLandmark>) =
