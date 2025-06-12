@@ -30,13 +30,12 @@ object DrawingHelper {
     ) {
         val path = Path()
         ExerciseHelper.getRelevantJoints(currentExercise).forEach { (a, b, c) ->
-            val maxDev = ExerciseHelper.getMaxDeviation(currentExercise)
             listOf(setOf(a, b), setOf(b, c)).forEach { conn ->
                 val angle = anglesMap[conn] ?: return@forEach
                 val target = ExerciseHelper.getFinishTargetAngleForConnection(currentExercise, conn)
                 val deviation = kotlin.math.abs(angle - target)
-                val ratio = (deviation / maxDev).coerceIn(0f, 1f)
-                linePaint.color = ColorUtils.blendColors(Color.GREEN, Color.RED, ratio)
+                val ratio = 1f/180f * deviation
+                linePaint.color = ColorUtils.blendColors(Color.RED, Color.GREEN, ratio)
 
                 val (i, j) = conn.toList()
                 val start = landmarks.getOrNull(i)

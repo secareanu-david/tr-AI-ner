@@ -64,7 +64,7 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (currentExercise == ExerciseType.WORKOUT) {
+        if (currentExercise.displayName.contains("Workout")) {
             exerciseClassifier = ExerciseClassifierHelper.create(context)
         }
     }
@@ -78,7 +78,7 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         results?.landmarks()?.forEach { landmarks ->
             val now = System.currentTimeMillis()
 
-            if (currentExercise == ExerciseType.WORKOUT) {
+            if (currentExercise.displayName.contains("Workout")) {
                 // Check classifier initialization
                 if (exerciseClassifier == null) return
 
@@ -86,8 +86,8 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
                 val requiredIndices = listOf(11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28)
                 if (requiredIndices.any { idx ->
                         idx >= landmarks.size ||
-                                landmarks[idx].visibility().get() < 0.8f ||
-                                landmarks[idx].presence().get() < 0.5f
+                                landmarks[idx].visibility().get() < 0.7f ||
+                                landmarks[idx].presence().get() < 0.4f
                     }) {
                     return
                 }
@@ -105,6 +105,7 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
 
                 val isHorizontal = ExerciseHelper.getTorsoOrientation(landmarks[23], landmarks[11]) == "HORIZONTAL"
 
+                if (now - lastInstructionChangeTime > instructionCooldown) {
                 // Classify exercise
                 val result = exerciseClassifier!!.classify(
                     rightShoulderAngle,
@@ -117,9 +118,6 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
                     leftKneeAngle,
                     isHorizontal
                 )
-
-                // Handle result with confidence threshold
-                if (result.confidence > 0.9f && now - lastInstructionChangeTime > instructionCooldown) {
                     displayedInstruction = "Detected: ${result.label}"
                     lastInstructionChangeTime = now
                     handleInstruction(displayedInstruction)

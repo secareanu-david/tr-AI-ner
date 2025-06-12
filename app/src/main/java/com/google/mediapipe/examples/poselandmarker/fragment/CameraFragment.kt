@@ -235,9 +235,6 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
                     resultBundle.inputImageWidth,
                     RunningMode.LIVE_STREAM
                 )
-
-
-
                 // Force a redraw
                 fragmentCameraBinding.overlayView.invalidate()
             }

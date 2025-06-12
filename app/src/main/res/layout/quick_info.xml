@@ -62,7 +62,7 @@
                 android:layout_marginHorizontal="32dp"
                 android:layout_marginBottom="32dp"
                 android:gravity="center"
-                android:text="When starting the exercise, please make sure you are in the shown position"
+                android:text=""
                 android:textAlignment="center"
                 android:textColor="@android:color/white"
                 android:textSize="23sp" />

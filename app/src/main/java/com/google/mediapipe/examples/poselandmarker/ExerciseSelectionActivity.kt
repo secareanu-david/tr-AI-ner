@@ -3,7 +3,6 @@ package com.google.mediapipe.examples.poselandmarker
 import android.content.Intent
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
-import android.widget.Button
 import android.view.animation.AnimationUtils
 import android.widget.ImageButton
 import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
@@ -23,9 +22,10 @@ class ExerciseSelectionActivity : AppCompatActivity() {
         val squatsBtn  = findViewById<ImageButton>(R.id.squats_btn)
         val pullUpsBtn = findViewById<ImageButton>(R.id.pullups_btn)
         val bicepCurlsBtn = findViewById<ImageButton>(R.id.bicep_curls_btn)
+        val tricepsExtensionsBtn = findViewById<ImageButton>(R.id.triceps_extensions_btn)
 
         // Start the fade-in on each
-        listOf(workoutBtn,pushUpsBtn, squatsBtn, pullUpsBtn, bicepCurlsBtn).forEach { btn ->
+        listOf(workoutBtn,pushUpsBtn, squatsBtn, pullUpsBtn, bicepCurlsBtn, tricepsExtensionsBtn).forEach { btn ->
             btn.startAnimation(fadeIn)
         }
 
@@ -44,6 +44,9 @@ class ExerciseSelectionActivity : AppCompatActivity() {
         }
         bicepCurlsBtn.setOnClickListener {
             launchInfoActivity(ExerciseType.BICEP_CURLS)
+        }
+        tricepsExtensionsBtn.setOnClickListener {
+            launchInfoActivity(ExerciseType.TRICEPS_EXTENSIONS)
         }
     }
 

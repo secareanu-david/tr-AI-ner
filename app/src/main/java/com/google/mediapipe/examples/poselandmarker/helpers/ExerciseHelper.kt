@@ -40,7 +40,10 @@ object ExerciseHelper {
         ExerciseType.BICEP_CURLS -> listOf(
             Triple(11, 13, 15), Triple(12, 14, 16)   // elbows
         )
-        ExerciseType.WORKOUT -> listOf(
+        ExerciseType.TRICEPS_EXTENSIONS -> listOf(
+            Triple(11, 13, 15), Triple(12, 14, 16)   // elbows
+        )
+        ExerciseType.EASY_WORKOUT, ExerciseType.ADVANCED_WORKOUT, ExerciseType.CUSTOM_WORKOUT -> listOf(
             Triple(11, 13, 15), Triple(12, 14, 16),
             Triple(23, 25, 27), Triple(24, 26, 28)
         )
@@ -58,7 +61,8 @@ object ExerciseHelper {
         ExerciseType.SQUATS      -> 25f
         ExerciseType.PULL_UPS    -> 20f
         ExerciseType.BICEP_CURLS -> 25f
-        ExerciseType.WORKOUT     -> 30f // mock value
+        ExerciseType.TRICEPS_EXTENSIONS -> 25f
+        ExerciseType.EASY_WORKOUT, ExerciseType.ADVANCED_WORKOUT, ExerciseType.CUSTOM_WORKOUT -> 30f // mock value
     }
 
     /** Finish‐position target angle for a single connection (used for coloring). */

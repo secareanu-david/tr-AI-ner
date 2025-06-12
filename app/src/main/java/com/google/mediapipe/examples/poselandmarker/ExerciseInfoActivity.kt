@@ -6,11 +6,13 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import com.google.mediapipe.examples.poselandmarker.models.ExerciseEntry
 import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
 
 class ExerciseInfoActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_EXERCISE_TYPE = "EXERCISE_TYPE"
+        const val EXTRA_EXERCISE_LIST = "EXERCISE_LIST"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -24,16 +26,50 @@ class ExerciseInfoActivity : AppCompatActivity() {
         // Views
         val titleText = findViewById<TextView>(R.id.title_text)
         val imageView = findViewById<ImageView>(R.id.exercise_image)
+        val instructionText = findViewById<TextView>(R.id.instruction_text)
         val nextBtn = findViewById<ImageButton>(R.id.next_button)
 
         // Set title and image based on exercise
         titleText.text = exerciseType.displayName
         imageView.setImageResource(getImageForType(exerciseType))
 
-        // Next: launch MainActivity
+        var exerciseList: List<Pair<ExerciseType, Int>> = emptyList()
+
+        // Customize instruction text and list for workout types
+        when (exerciseType) {
+            ExerciseType.EASY_WORKOUT -> {
+                exerciseList = listOf(
+                    ExerciseType.BICEP_CURLS to 12,
+                    ExerciseType.TRICEPS_EXTENSIONS to 15
+                )
+                instructionText.text = buildExerciseListText(exerciseList)
+            }
+
+            ExerciseType.ADVANCED_WORKOUT -> {
+                exerciseList = listOf(
+                    ExerciseType.PULL_UPS to 10,
+                    ExerciseType.PUSH_UPS to 15,
+                    ExerciseType.SQUATS to 20
+                )
+                instructionText.text = buildExerciseListText(exerciseList)
+            }
+
+            else -> {
+                instructionText.text = "When starting the exercise, please make sure you are in the shown position"
+            }
+        }
+
         nextBtn.setOnClickListener {
             val intent = Intent(this, MainActivity::class.java).apply {
-                putExtra("EXERCISE_TYPE", typeId)
+                putExtra(EXTRA_EXERCISE_TYPE, typeId)
+
+                if (exerciseType.displayName.contains("Workout")) {
+                    putParcelableArrayListExtra(
+                        EXTRA_EXERCISE_LIST,
+                        ArrayList(exerciseList.map { ExerciseEntry(it.first, it.second) })
+                    )
+                }
+
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
             startActivity(intent)
@@ -45,6 +81,11 @@ class ExerciseInfoActivity : AppCompatActivity() {
         ExerciseType.BICEP_CURLS -> R.drawable.standing_man
         ExerciseType.SQUATS      -> R.drawable.standing_man
         ExerciseType.PUSH_UPS    -> R.drawable.pushups_man
-        ExerciseType.WORKOUT -> R.drawable.standing_man
+        ExerciseType.TRICEPS_EXTENSIONS -> R.drawable.standing_man
+        ExerciseType.EASY_WORKOUT, ExerciseType.ADVANCED_WORKOUT, ExerciseType.CUSTOM_WORKOUT -> R.drawable.standing_man
+    }
+
+    private fun buildExerciseListText(list: List<Pair<ExerciseType, Int>>): String {
+        return list.joinToString("\n") { "${it.first.displayName} : ${it.second} reps" }
     }
 }

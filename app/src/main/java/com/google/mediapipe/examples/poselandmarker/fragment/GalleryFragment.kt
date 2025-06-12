@@ -90,8 +90,6 @@ class GalleryFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
         fragmentGalleryBinding.fabGetContent.setOnClickListener {
             getContent.launch(arrayOf("video/*"))
         }
-
-        initBottomSheetControls()
     }
 
     override fun onPause() {
@@ -121,104 +119,6 @@ class GalleryFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
         if(::poseLandmarkerHelper.isInitialized) {
             poseLandmarkerHelper.clearPoseLandmarker()
         }
-    }
-
-    private fun initBottomSheetControls() {
-        // Initialize bottom sheet settings
-        fragmentGalleryBinding.bottomSheetLayout.detectionThresholdValue.text =
-            String.format(Locale.US, "%.2f", viewModel.currentMinPoseDetectionConfidence)
-        fragmentGalleryBinding.bottomSheetLayout.trackingThresholdValue.text =
-            String.format(Locale.US, "%.2f", viewModel.currentMinPoseTrackingConfidence)
-        fragmentGalleryBinding.bottomSheetLayout.presenceThresholdValue.text =
-            String.format(Locale.US, "%.2f", viewModel.currentMinPosePresenceConfidence)
-
-        // Set up threshold controls
-        fragmentGalleryBinding.bottomSheetLayout.detectionThresholdMinus.setOnClickListener {
-            if (viewModel.currentMinPoseDetectionConfidence >= 0.2) {
-                viewModel.setMinPoseDetectionConfidence(viewModel.currentMinPoseDetectionConfidence - 0.1f)
-                updateControlsUi()
-            }
-        }
-
-        fragmentGalleryBinding.bottomSheetLayout.detectionThresholdPlus.setOnClickListener {
-            if (viewModel.currentMinPoseDetectionConfidence <= 0.8) {
-                viewModel.setMinPoseDetectionConfidence(viewModel.currentMinPoseDetectionConfidence + 0.1f)
-                updateControlsUi()
-            }
-        }
-
-        fragmentGalleryBinding.bottomSheetLayout.trackingThresholdMinus.setOnClickListener {
-            if (viewModel.currentMinPoseTrackingConfidence >= 0.2) {
-                viewModel.setMinPoseTrackingConfidence(viewModel.currentMinPoseTrackingConfidence - 0.1f)
-                updateControlsUi()
-            }
-        }
-
-        fragmentGalleryBinding.bottomSheetLayout.trackingThresholdPlus.setOnClickListener {
-            if (viewModel.currentMinPoseTrackingConfidence <= 0.8) {
-                viewModel.setMinPoseTrackingConfidence(viewModel.currentMinPoseTrackingConfidence + 0.1f)
-                updateControlsUi()
-            }
-        }
-
-        fragmentGalleryBinding.bottomSheetLayout.presenceThresholdMinus.setOnClickListener {
-            if (viewModel.currentMinPosePresenceConfidence >= 0.2) {
-                viewModel.setMinPosePresenceConfidence(viewModel.currentMinPosePresenceConfidence - 0.1f)
-                updateControlsUi()
-            }
-        }
-
-        fragmentGalleryBinding.bottomSheetLayout.presenceThresholdPlus.setOnClickListener {
-            if (viewModel.currentMinPosePresenceConfidence <= 0.8) {
-                viewModel.setMinPosePresenceConfidence(viewModel.currentMinPosePresenceConfidence + 0.1f)
-                updateControlsUi()
-            }
-        }
-
-        // Set up delegate spinner
-        fragmentGalleryBinding.bottomSheetLayout.spinnerDelegate.setSelection(
-            viewModel.currentDelegate, false
-        )
-        fragmentGalleryBinding.bottomSheetLayout.spinnerDelegate.onItemSelectedListener =
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(p0: AdapterView<*>?, p1: View?, p2: Int, p3: Long) {
-                    viewModel.setDelegate(p2)
-                    updateControlsUi()
-                }
-                override fun onNothingSelected(p0: AdapterView<*>?) {}
-            }
-
-        // Set up model spinner
-        fragmentGalleryBinding.bottomSheetLayout.spinnerModel.setSelection(
-            viewModel.currentModel, false
-        )
-        fragmentGalleryBinding.bottomSheetLayout.spinnerModel.onItemSelectedListener =
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(p0: AdapterView<*>?, p1: View?, p2: Int, p3: Long) {
-                    if(::poseLandmarkerHelper.isInitialized) {
-                        poseLandmarkerHelper.currentModel = p2
-                    }
-                    updateControlsUi()
-                }
-                override fun onNothingSelected(p0: AdapterView<*>?) {}
-            }
-    }
-
-    private fun updateControlsUi() {
-        if (fragmentGalleryBinding.videoView.isPlaying) {
-            fragmentGalleryBinding.videoView.stopPlayback()
-        }
-        fragmentGalleryBinding.videoView.visibility = View.GONE
-        fragmentGalleryBinding.overlay.clear()
-
-        fragmentGalleryBinding.bottomSheetLayout.detectionThresholdValue.text =
-            String.format(Locale.US, "%.2f", viewModel.currentMinPoseDetectionConfidence)
-        fragmentGalleryBinding.bottomSheetLayout.trackingThresholdValue.text =
-            String.format(Locale.US, "%.2f", viewModel.currentMinPoseTrackingConfidence)
-        fragmentGalleryBinding.bottomSheetLayout.presenceThresholdValue.text =
-            String.format(Locale.US, "%.2f", viewModel.currentMinPosePresenceConfidence)
-
-        fragmentGalleryBinding.tvPlaceholder.visibility = View.VISIBLE
     }
 
     private fun runDetectionOnVideo(uri: Uri) {
