@@ -1,19 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    ~ Copyright 2023 The TensorFlow Authors. All Rights Reserved.
-    ~
-    ~ Licensed under the Apache License, Version 2.0 (the "License");
-    ~ you may not use this file except in compliance with the License.
-    ~ You may obtain a copy of the License at
-    ~
-    ~       http://www.apache.org/licenses/LICENSE-2.0
-    ~
-    ~ Unless required by applicable law or agreed to in writing, software
-    ~ distributed under the License is distributed on an "AS IS" BASIS,
-    ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-    ~ See the License for the specific language governing permissions and
-    ~ limitations under the License.
--->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
@@ -30,11 +15,12 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:taskAffinity=""
-        android:theme="@style/AppTheme"
+        android:theme="@style/Theme.PersonalTrainer"
         tools:ignore="AllowBackup">
         <activity
             android:name=".HomeActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.PersonalTrainer">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -48,7 +34,8 @@
         <!-- Exercise Selection -->
         <activity
             android:name=".ExerciseSelectionActivity"
-            android:theme="@style/Theme.PersonalTrainer">
+            android:theme="@style/Theme.PersonalTrainer"
+            android:launchMode="singleTop">
             <meta-data
             android:name="android.notch_support"
             android:value="true" />
@@ -56,11 +43,13 @@
 
         <activity android:name=".ExerciseInfoActivity"
             android:label="Exercise Info"
-            android:theme="@style/Theme.AppCompat.NoActionBar" />
+            android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar"
+            android:launchMode="singleTop"/>
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
 
             <!-- Declare notch support -->
             <meta-data

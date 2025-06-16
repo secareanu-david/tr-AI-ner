@@ -1,27 +1,8 @@
-/*
- * Copyright 2023 The TensorFlow Authors. All Rights Reserved.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *       http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
 package com.google.mediapipe.examples.poselandmarker.fragment
 
-import android.graphics.Bitmap
-import android.graphics.ImageDecoder
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
-import android.provider.MediaStore
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -32,7 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import com.google.mediapipe.examples.poselandmarker.MainViewModel
-import com.google.mediapipe.examples.poselandmarker.PoseLandmarkerHelper
+import com.google.mediapipe.examples.poselandmarker.helpers.PoseLandmarkerHelper
 import com.google.mediapipe.examples.poselandmarker.databinding.FragmentGalleryBinding
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import java.util.*
@@ -43,7 +24,6 @@ import java.util.concurrent.TimeUnit
 class GalleryFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
 
     enum class MediaType {
-        IMAGE,
         VIDEO,
         UNKNOWN
     }
@@ -59,16 +39,14 @@ class GalleryFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
 
     private val getContent =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-            // Handle the returned Uri
             uri?.let { mediaUri ->
                 when (val mediaType = loadMediaType(mediaUri)) {
-                    MediaType.IMAGE -> runDetectionOnImage(mediaUri)
                     MediaType.VIDEO -> runDetectionOnVideo(mediaUri)
-                    MediaType.UNKNOWN -> {
-                        updateDisplayView(mediaType)
+                    else -> {
+                        updateDisplayView(MediaType.UNKNOWN)
                         Toast.makeText(
                             requireContext(),
-                            "Unsupported data type.",
+                            "Please select a video file",
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -81,19 +59,37 @@ class GalleryFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        _fragmentGalleryBinding =
-            FragmentGalleryBinding.inflate(inflater, container, false)
-
+        _fragmentGalleryBinding = FragmentGalleryBinding.inflate(inflater, container, false)
         return fragmentGalleryBinding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        fragmentGalleryBinding.fabGetContent.setOnClickListener {
-            getContent.launch(arrayOf("image/*", "video/*"))
+
+        // Initialize rep counter UI
+        val repText = fragmentGalleryBinding.repCountText
+        fragmentGalleryBinding.root.post {
+            val parent = fragmentGalleryBinding.root
+            val yPos = parent.height * 0.33f
+            repText.y = yPos
+            repText.x = (parent.width - repText.width) / 2f
         }
 
-        initBottomSheetControls()
+        // Set up exercise type observer
+        viewModel.currentExercise.observe(viewLifecycleOwner) { exerciseType ->
+            fragmentGalleryBinding.overlay.currentExercise = exerciseType
+        }
+
+        // Set up rep count listener
+        fragmentGalleryBinding.overlay.setOnRepCountChangedListener { count ->
+            activity?.runOnUiThread {
+                repText.text = "REPS: $count"
+            }
+        }
+
+        fragmentGalleryBinding.fabGetContent.setOnClickListener {
+            getContent.launch(arrayOf("video/*"))
+        }
     }
 
     override fun onPause() {
@@ -102,204 +98,27 @@ class GalleryFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
             fragmentGalleryBinding.videoView.stopPlayback()
         }
         fragmentGalleryBinding.videoView.visibility = View.GONE
+        fragmentGalleryBinding.overlay.releaseSound()
         super.onPause()
     }
 
-    private fun initBottomSheetControls() {
-        // init bottom sheet settings
-        fragmentGalleryBinding.bottomSheetLayout.detectionThresholdValue.text =
-            String.format(
-                Locale.US, "%.2f", viewModel.currentMinPoseDetectionConfidence
-            )
-        fragmentGalleryBinding.bottomSheetLayout.trackingThresholdValue.text =
-            String.format(
-                Locale.US, "%.2f", viewModel.currentMinPoseTrackingConfidence
-            )
-        fragmentGalleryBinding.bottomSheetLayout.presenceThresholdValue.text =
-            String.format(
-                Locale.US, "%.2f", viewModel.currentMinPosePresenceConfidence
-            )
-
-        // When clicked, lower detection score threshold floor
-        fragmentGalleryBinding.bottomSheetLayout.detectionThresholdMinus.setOnClickListener {
-            if (viewModel.currentMinPoseDetectionConfidence >= 0.2) {
-                viewModel.setMinPoseDetectionConfidence(viewModel.currentMinPoseDetectionConfidence - 0.1f)
-                updateControlsUi()
-            }
-        }
-
-        // When clicked, raise detection score threshold floor
-        fragmentGalleryBinding.bottomSheetLayout.detectionThresholdPlus.setOnClickListener {
-            if (viewModel.currentMinPoseDetectionConfidence <= 0.8) {
-                viewModel.setMinPoseDetectionConfidence(viewModel.currentMinPoseDetectionConfidence + 0.1f)
-                updateControlsUi()
-            }
-        }
-
-        // When clicked, lower pose tracking score threshold floor
-        fragmentGalleryBinding.bottomSheetLayout.trackingThresholdMinus.setOnClickListener {
-            if (viewModel.currentMinPoseTrackingConfidence >= 0.2) {
-                viewModel.setMinPoseTrackingConfidence(
-                    viewModel.currentMinPoseTrackingConfidence - 0.1f
-                )
-                updateControlsUi()
-            }
-        }
-
-        // When clicked, raise pose tracking score threshold floor
-        fragmentGalleryBinding.bottomSheetLayout.trackingThresholdPlus.setOnClickListener {
-            if (viewModel.currentMinPoseTrackingConfidence <= 0.8) {
-                viewModel.setMinPoseTrackingConfidence(
-                    viewModel.currentMinPoseTrackingConfidence + 0.1f
-                )
-                updateControlsUi()
-            }
-        }
-
-        // When clicked, lower pose presence score threshold floor
-        fragmentGalleryBinding.bottomSheetLayout.presenceThresholdMinus.setOnClickListener {
-            if (viewModel.currentMinPosePresenceConfidence >= 0.2) {
-                viewModel.setMinPosePresenceConfidence(
-                    viewModel.currentMinPosePresenceConfidence - 0.1f
-                )
-                updateControlsUi()
-            }
-        }
-
-        // When clicked, raise pose presence score threshold floor
-        fragmentGalleryBinding.bottomSheetLayout.presenceThresholdPlus.setOnClickListener {
-            if (viewModel.currentMinPosePresenceConfidence <= 0.8) {
-                viewModel.setMinPosePresenceConfidence(
-                    viewModel.currentMinPosePresenceConfidence + 0.1f
-                )
-                updateControlsUi()
-            }
-        }
-
-        // When clicked, change the underlying hardware used for inference. Current options are CPU
-        // GPU, and NNAPI
-        fragmentGalleryBinding.bottomSheetLayout.spinnerDelegate.setSelection(
-            viewModel.currentDelegate,
-            false
-        )
-        fragmentGalleryBinding.bottomSheetLayout.spinnerDelegate.onItemSelectedListener =
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(
-                    p0: AdapterView<*>?,
-                    p1: View?,
-                    p2: Int,
-                    p3: Long
-                ) {
-
-                    viewModel.setDelegate(p2)
-                    updateControlsUi()
-                }
-
-                override fun onNothingSelected(p0: AdapterView<*>?) {
-                    /* no op */
-                }
-            }
-
-        // When clicked, change the underlying model used for object detection
-        fragmentGalleryBinding.bottomSheetLayout.spinnerModel.setSelection(
-            viewModel.currentModel,
-            false
-        )
-        fragmentGalleryBinding.bottomSheetLayout.spinnerModel.onItemSelectedListener =
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(
-                    p0: AdapterView<*>?,
-                    p1: View?,
-                    p2: Int,
-                    p3: Long
-                ) {
-                    poseLandmarkerHelper.currentModel = p2
-                    updateControlsUi()
-                }
-
-                override fun onNothingSelected(p0: AdapterView<*>?) {
-                    /* no op */
-                }
-            }
+    override fun onDestroyView() {
+        releaseResources()
+        _fragmentGalleryBinding = null
+        super.onDestroyView()
     }
 
-    // Update the values displayed in the bottom sheet. Reset detector.
-    private fun updateControlsUi() {
-        if (fragmentGalleryBinding.videoView.isPlaying) {
-            fragmentGalleryBinding.videoView.stopPlayback()
+    private fun releaseResources() {
+        backgroundExecutor.shutdown()
+        try {
+            backgroundExecutor.awaitTermination(1000, TimeUnit.MILLISECONDS)
+        } catch (e: InterruptedException) {
+            Log.e(TAG, "Error shutting down executor", e)
         }
-        fragmentGalleryBinding.videoView.visibility = View.GONE
-        fragmentGalleryBinding.imageResult.visibility = View.GONE
-        fragmentGalleryBinding.overlay.clear()
-        fragmentGalleryBinding.bottomSheetLayout.detectionThresholdValue.text =
-            String.format(
-                Locale.US, "%.2f", viewModel.currentMinPoseDetectionConfidence
-            )
-        fragmentGalleryBinding.bottomSheetLayout.trackingThresholdValue.text =
-            String.format(
-                Locale.US, "%.2f", viewModel.currentMinPoseTrackingConfidence
-            )
-        fragmentGalleryBinding.bottomSheetLayout.presenceThresholdValue.text =
-            String.format(
-                Locale.US, "%.2f", viewModel.currentMinPosePresenceConfidence
-            )
 
-        fragmentGalleryBinding.overlay.clear()
-        fragmentGalleryBinding.tvPlaceholder.visibility = View.VISIBLE
-    }
-
-    // Load and display the image.
-    private fun runDetectionOnImage(uri: Uri) {
-        setUiEnabled(false)
-        backgroundExecutor = Executors.newSingleThreadScheduledExecutor()
-        updateDisplayView(MediaType.IMAGE)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val source = ImageDecoder.createSource(
-                requireActivity().contentResolver,
-                uri
-            )
-            ImageDecoder.decodeBitmap(source)
-        } else {
-            MediaStore.Images.Media.getBitmap(
-                requireActivity().contentResolver,
-                uri
-            )
+        if(::poseLandmarkerHelper.isInitialized) {
+            poseLandmarkerHelper.clearPoseLandmarker()
         }
-            .copy(Bitmap.Config.ARGB_8888, true)
-            ?.let { bitmap ->
-                fragmentGalleryBinding.imageResult.setImageBitmap(bitmap)
-
-                // Run pose landmarker on the input image
-                backgroundExecutor.execute {
-
-                    poseLandmarkerHelper =
-                        PoseLandmarkerHelper(
-                            context = requireContext(),
-                            runningMode = RunningMode.IMAGE,
-                            minPoseDetectionConfidence = viewModel.currentMinPoseDetectionConfidence,
-                            minPoseTrackingConfidence = viewModel.currentMinPoseTrackingConfidence,
-                            minPosePresenceConfidence = viewModel.currentMinPosePresenceConfidence,
-                            currentDelegate = viewModel.currentDelegate
-                        )
-
-                    poseLandmarkerHelper.detectImage(bitmap)?.let { result ->
-                        activity?.runOnUiThread {
-                            fragmentGalleryBinding.overlay.setResults(
-                                result.results[0],
-                                bitmap.height,
-                                bitmap.width,
-                                RunningMode.IMAGE
-                            )
-
-                            setUiEnabled(true)
-                            fragmentGalleryBinding.bottomSheetLayout.inferenceTimeVal.text =
-                                String.format("%d ms", result.inferenceTime)
-                        }
-                    } ?: run { Log.e(TAG, "Error running pose landmarker.") }
-
-                    poseLandmarkerHelper.clearPoseLandmarker()
-                }
-            }
     }
 
     private fun runDetectionOnVideo(uri: Uri) {
@@ -308,23 +127,21 @@ class GalleryFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
 
         with(fragmentGalleryBinding.videoView) {
             setVideoURI(uri)
-            // mute the audio
             setOnPreparedListener { it.setVolume(0f, 0f) }
             requestFocus()
         }
 
         backgroundExecutor = Executors.newSingleThreadScheduledExecutor()
         backgroundExecutor.execute {
-
-            poseLandmarkerHelper =
-                PoseLandmarkerHelper(
-                    context = requireContext(),
-                    runningMode = RunningMode.VIDEO,
-                    minPoseDetectionConfidence = viewModel.currentMinPoseDetectionConfidence,
-                    minPoseTrackingConfidence = viewModel.currentMinPoseTrackingConfidence,
-                    minPosePresenceConfidence = viewModel.currentMinPosePresenceConfidence,
-                    currentDelegate = viewModel.currentDelegate
-                )
+            poseLandmarkerHelper = PoseLandmarkerHelper(
+                context = requireContext(),
+                runningMode = RunningMode.VIDEO,
+                minPoseDetectionConfidence = viewModel.currentMinPoseDetectionConfidence,
+                minPoseTrackingConfidence = viewModel.currentMinPoseTrackingConfidence,
+                minPosePresenceConfidence = viewModel.currentMinPosePresenceConfidence,
+                currentDelegate = viewModel.currentDelegate,
+                poseLandmarkerHelperListener = this
+            )
 
             activity?.runOnUiThread {
                 fragmentGalleryBinding.videoView.visibility = View.GONE
@@ -335,31 +152,29 @@ class GalleryFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
                 ?.let { resultBundle ->
                     activity?.runOnUiThread { displayVideoResult(resultBundle) }
                 }
-                ?: run { Log.e(TAG, "Error running pose landmarker.") }
+                ?: run {
+                    Log.e(TAG, "Error running pose landmarker.")
+                    classifyingError()
+                }
 
             poseLandmarkerHelper.clearPoseLandmarker()
         }
     }
 
-    // Setup and display the video.
     private fun displayVideoResult(result: PoseLandmarkerHelper.ResultBundle) {
-
         fragmentGalleryBinding.videoView.visibility = View.VISIBLE
         fragmentGalleryBinding.progress.visibility = View.GONE
-
         fragmentGalleryBinding.videoView.start()
+
         val videoStartTimeMs = SystemClock.uptimeMillis()
 
-        backgroundExecutor.scheduleAtFixedRate(
+        backgroundExecutor.scheduleWithFixedDelay(
             {
                 activity?.runOnUiThread {
-                    val videoElapsedTimeMs =
-                        SystemClock.uptimeMillis() - videoStartTimeMs
-                    val resultIndex =
-                        videoElapsedTimeMs.div(VIDEO_INTERVAL_MS).toInt()
+                    val videoElapsedTimeMs = SystemClock.uptimeMillis() - videoStartTimeMs
+                    val resultIndex = videoElapsedTimeMs.div(VIDEO_INTERVAL_MS).toInt()
 
-                    if (resultIndex >= result.results.size || fragmentGalleryBinding.videoView.visibility == View.GONE) {
-                        // The video playback has finished so we stop drawing bounding boxes
+                    if (resultIndex >= result.results.size || !fragmentGalleryBinding.videoView.isPlaying) {
                         backgroundExecutor.shutdown()
                     } else {
                         fragmentGalleryBinding.overlay.setResults(
@@ -368,9 +183,7 @@ class GalleryFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
                             result.inputImageWidth,
                             RunningMode.VIDEO
                         )
-
                         setUiEnabled(true)
-
                         fragmentGalleryBinding.bottomSheetLayout.inferenceTimeVal.text =
                             String.format("%d ms", result.inferenceTime)
                     }
@@ -383,41 +196,28 @@ class GalleryFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
     }
 
     private fun updateDisplayView(mediaType: MediaType) {
-        fragmentGalleryBinding.imageResult.visibility =
-            if (mediaType == MediaType.IMAGE) View.VISIBLE else View.GONE
-        fragmentGalleryBinding.videoView.visibility =
-            if (mediaType == MediaType.VIDEO) View.VISIBLE else View.GONE
-        fragmentGalleryBinding.tvPlaceholder.visibility =
-            if (mediaType == MediaType.UNKNOWN) View.VISIBLE else View.GONE
+        fragmentGalleryBinding.videoView.visibility = if (mediaType == MediaType.VIDEO) View.VISIBLE else View.GONE
+        fragmentGalleryBinding.tvPlaceholder.visibility = if (mediaType == MediaType.UNKNOWN) View.VISIBLE else View.GONE
     }
 
-    // Check the type of media that user selected.
     private fun loadMediaType(uri: Uri): MediaType {
-        val mimeType = context?.contentResolver?.getType(uri)
-        mimeType?.let {
-            if (mimeType.startsWith("image")) return MediaType.IMAGE
-            if (mimeType.startsWith("video")) return MediaType.VIDEO
+        return if (context?.contentResolver?.getType(uri)?.startsWith("video") == true) {
+            MediaType.VIDEO
+        } else {
+            MediaType.UNKNOWN
         }
-
-        return MediaType.UNKNOWN
     }
 
     private fun setUiEnabled(enabled: Boolean) {
         fragmentGalleryBinding.fabGetContent.isEnabled = enabled
-        fragmentGalleryBinding.bottomSheetLayout.detectionThresholdMinus.isEnabled =
-            enabled
-        fragmentGalleryBinding.bottomSheetLayout.detectionThresholdPlus.isEnabled =
-            enabled
-        fragmentGalleryBinding.bottomSheetLayout.trackingThresholdMinus.isEnabled =
-            enabled
-        fragmentGalleryBinding.bottomSheetLayout.trackingThresholdPlus.isEnabled =
-            enabled
-        fragmentGalleryBinding.bottomSheetLayout.presenceThresholdMinus.isEnabled =
-            enabled
-        fragmentGalleryBinding.bottomSheetLayout.presenceThresholdPlus.isEnabled =
-            enabled
-        fragmentGalleryBinding.bottomSheetLayout.spinnerDelegate.isEnabled =
-            enabled
+        fragmentGalleryBinding.bottomSheetLayout.detectionThresholdMinus.isEnabled = enabled
+        fragmentGalleryBinding.bottomSheetLayout.detectionThresholdPlus.isEnabled = enabled
+        fragmentGalleryBinding.bottomSheetLayout.trackingThresholdMinus.isEnabled = enabled
+        fragmentGalleryBinding.bottomSheetLayout.trackingThresholdPlus.isEnabled = enabled
+        fragmentGalleryBinding.bottomSheetLayout.presenceThresholdMinus.isEnabled = enabled
+        fragmentGalleryBinding.bottomSheetLayout.presenceThresholdPlus.isEnabled = enabled
+        fragmentGalleryBinding.bottomSheetLayout.spinnerDelegate.isEnabled = enabled
+        fragmentGalleryBinding.bottomSheetLayout.spinnerModel.isEnabled = enabled
     }
 
     private fun classifyingError() {
@@ -434,21 +234,18 @@ class GalleryFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
             Toast.makeText(requireContext(), error, Toast.LENGTH_SHORT).show()
             if (errorCode == PoseLandmarkerHelper.GPU_ERROR) {
                 fragmentGalleryBinding.bottomSheetLayout.spinnerDelegate.setSelection(
-                    PoseLandmarkerHelper.DELEGATE_CPU,
-                    false
+                    PoseLandmarkerHelper.DELEGATE_CPU, false
                 )
             }
         }
     }
 
     override fun onResults(resultBundle: PoseLandmarkerHelper.ResultBundle) {
-        // no-op
+        // No-op as we handle results in displayVideoResult
     }
 
     companion object {
         private const val TAG = "GalleryFragment"
-
-        // Value used to get frames at specific intervals for inference (e.g. every 300ms)
-        private const val VIDEO_INTERVAL_MS = 300L
+        private const val VIDEO_INTERVAL_MS = 200L
     }
 }

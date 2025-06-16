@@ -3,8 +3,11 @@ package com.google.mediapipe.examples.poselandmarker
 import android.content.Intent
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
-import android.widget.Button
+import android.view.View
 import android.view.animation.AnimationUtils
+import android.widget.Button
+import android.widget.ImageButton
+import android.widget.LinearLayout
 import com.google.mediapipe.examples.poselandmarker.models.ExerciseType
 
 class ExerciseSelectionActivity : AppCompatActivity() {
@@ -13,24 +16,39 @@ class ExerciseSelectionActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_exercise_selection)
 
-        // Load fade-in animation
         val fadeIn = AnimationUtils.loadAnimation(this, R.anim.fade_in)
 
-        // Find buttons
-        val workoutBtn = findViewById<Button>(R.id.btn_workout)
-        val pushUpsBtn = findViewById<Button>(R.id.btn_pushups)
-        val squatsBtn  = findViewById<Button>(R.id.btn_squats)
-        val pullUpsBtn = findViewById<Button>(R.id.btn_pullups)
-        val bicepCurlsBtn = findViewById<Button>(R.id.btn_bicep_curls)
+        val workoutBtn = findViewById<ImageButton>(R.id.workout_btn)
+        val pushUpsBtn = findViewById<ImageButton>(R.id.pushups_btn)
+        val squatsBtn  = findViewById<ImageButton>(R.id.squats_btn)
+        val pullUpsBtn = findViewById<ImageButton>(R.id.pullups_btn)
+        val bicepCurlsBtn = findViewById<ImageButton>(R.id.bicep_curls_btn)
+        val tricepsExtensionsBtn = findViewById<ImageButton>(R.id.triceps_extensions_btn)
 
-        // Start the fade-in on each
-        listOf(workoutBtn,pushUpsBtn, squatsBtn, pullUpsBtn, bicepCurlsBtn).forEach { btn ->
+        val workoutOptionsContainer = findViewById<LinearLayout>(R.id.workout_options_container)
+        val easyWorkoutBtn = findViewById<Button>(R.id.easy_workout_btn)
+        val advancedWorkoutBtn = findViewById<Button>(R.id.advanced_workout_btn)
+        val customWorkoutBtn = findViewById<Button>(R.id.custom_workout_btn)
+
+        listOf(workoutBtn, pushUpsBtn, squatsBtn, pullUpsBtn, bicepCurlsBtn, tricepsExtensionsBtn).forEach { btn ->
             btn.startAnimation(fadeIn)
         }
 
-        // Set up click listeners to go to info screen
         workoutBtn.setOnClickListener {
-            launchInfoActivity(ExerciseType.WORKOUT)
+            workoutBtn.visibility = View.GONE
+            workoutOptionsContainer.visibility = View.VISIBLE
+        }
+
+        easyWorkoutBtn.setOnClickListener {
+            launchInfoActivity(ExerciseType.EASY_WORKOUT)
+        }
+
+        advancedWorkoutBtn.setOnClickListener {
+            launchInfoActivity(ExerciseType.ADVANCED_WORKOUT)
+        }
+
+        customWorkoutBtn.setOnClickListener {
+            launchInfoActivity(ExerciseType.CUSTOM_WORKOUT)
         }
         pushUpsBtn.setOnClickListener {
             launchInfoActivity(ExerciseType.PUSH_UPS)
@@ -43,6 +61,9 @@ class ExerciseSelectionActivity : AppCompatActivity() {
         }
         bicepCurlsBtn.setOnClickListener {
             launchInfoActivity(ExerciseType.BICEP_CURLS)
+        }
+        tricepsExtensionsBtn.setOnClickListener {
+            launchInfoActivity(ExerciseType.TRICEPS_EXTENSIONS)
         }
     }
 

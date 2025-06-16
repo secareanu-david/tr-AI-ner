@@ -40,17 +40,15 @@ object ExerciseHelper {
         ExerciseType.BICEP_CURLS -> listOf(
             Triple(11, 13, 15), Triple(12, 14, 16)   // elbows
         )
-        ExerciseType.WORKOUT -> listOf(
-            Triple(11, 13, 15), Triple(12, 14, 16),
-            Triple(23, 25, 27), Triple(24, 26, 28)
+        ExerciseType.TRICEPS_EXTENSIONS -> listOf(
+            Triple(11, 13, 15), Triple(12, 14, 16)   // elbows
         )
-    }
-
-    /** Get all unique joint indices needed for an exercise */
-    fun getAllRequiredJointIndices(ex: ExerciseType): Set<Int> {
-        return getRelevantJoints(ex).flatMap { triple ->
-            listOf(triple.first, triple.second, triple.third)
-        }.toSet()
+        ExerciseType.EASY_WORKOUT, ExerciseType.ADVANCED_WORKOUT, ExerciseType.CUSTOM_WORKOUT -> listOf(
+            Triple(23, 11, 13), Triple(24, 12, 14),
+            Triple(11, 13, 15), Triple(12, 14, 16),
+            Triple(23, 25, 27), Triple(24, 26, 28),
+            Triple(11, 23, 25), Triple(12, 24, 26)
+        )
     }
 
     /** Check if any leg landmark is not visible */
@@ -65,7 +63,8 @@ object ExerciseHelper {
         ExerciseType.SQUATS      -> 25f
         ExerciseType.PULL_UPS    -> 20f
         ExerciseType.BICEP_CURLS -> 25f
-        ExerciseType.WORKOUT     -> 30f // mock value
+        ExerciseType.TRICEPS_EXTENSIONS -> 25f
+        ExerciseType.EASY_WORKOUT, ExerciseType.ADVANCED_WORKOUT, ExerciseType.CUSTOM_WORKOUT -> 30f // mock value
     }
 
     /** Finish‐position target angle for a single connection (used for coloring). */
@@ -75,15 +74,6 @@ object ExerciseHelper {
     ): Float {
         val name = jointNameForIndex(conn.first { it in listOf(11,12,13,14,23,24,25,26) })
         return ex.getFinishTargetAngle(name)
-    }
-
-    /** Start‐position target angle for rep‐counter logic. */
-    fun getStartTargetAngleForConnection(
-        ex: ExerciseType,
-        conn: Set<Int>
-    ): Float {
-        val name = jointNameForIndex(conn.first { it in listOf(11,12,13,14,23,24,25,26) })
-        return ex.getStartTargetAngle(name)
     }
 
     fun getFirstInstruction(
@@ -115,7 +105,7 @@ object ExerciseHelper {
     fun getTorsoOrientation(
         hip: NormalizedLandmark,
         shoulder: NormalizedLandmark,
-        thresholdRatio: Float = 1.0f
+        thresholdRatio: Float = 1.2f
     ): String {
         val dx = shoulder.x() - hip.x()
         val dy = shoulder.y() - hip.y()

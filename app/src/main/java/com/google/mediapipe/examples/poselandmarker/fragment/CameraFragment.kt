@@ -18,8 +18,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
-import androidx.navigation.Navigation
-import com.google.mediapipe.examples.poselandmarker.PoseLandmarkerHelper
+import com.google.mediapipe.examples.poselandmarker.helpers.PoseLandmarkerHelper
 import com.google.mediapipe.examples.poselandmarker.MainViewModel
 import com.google.mediapipe.examples.poselandmarker.R
 import com.google.mediapipe.examples.poselandmarker.databinding.FragmentCameraBinding
@@ -72,26 +71,16 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
 
     override fun onPause() {
         super.onPause()
-        if(this::poseLandmarkerHelper.isInitialized) {
-            viewModel.setMinPoseDetectionConfidence(poseLandmarkerHelper.minPoseDetectionConfidence)
-            viewModel.setMinPoseTrackingConfidence(poseLandmarkerHelper.minPoseTrackingConfidence)
-            viewModel.setMinPosePresenceConfidence(poseLandmarkerHelper.minPosePresenceConfidence)
-            viewModel.setDelegate(poseLandmarkerHelper.currentDelegate)
-
-            // Close the PoseLandmarkerHelper and release resources
-            backgroundExecutor.execute { poseLandmarkerHelper.clearPoseLandmarker() }
-        }
+        _fragmentCameraBinding?.overlayView?.releaseSound()
     }
 
     override fun onDestroyView() {
+        // Release camera resources first
+        releaseCameraResources()
+
+        // Then null out the binding
         _fragmentCameraBinding = null
         super.onDestroyView()
-
-        // Shut down our background executor
-        backgroundExecutor.shutdown()
-        backgroundExecutor.awaitTermination(
-            Long.MAX_VALUE, TimeUnit.NANOSECONDS
-        )
     }
 
     override fun onCreateView(
@@ -126,6 +115,10 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
         viewModel.currentExercise.observe(viewLifecycleOwner) { exerciseType ->
             overlayView.currentExercise = exerciseType
             }
+
+        viewModel.exerciseList.observe(viewLifecycleOwner) { list ->
+            overlayView.exerciseList = list
+        }
 
         // Initialize our background executor
         backgroundExecutor = Executors.newSingleThreadExecutor()
@@ -237,8 +230,6 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
     ) {
         activity?.runOnUiThread {
             if (_fragmentCameraBinding != null) {
-//                fragmentCameraBinding.bottomSheetLayout.inferenceTimeVal.text =
-//                    String.format("%d ms", resultBundle.inferenceTime)
 
                 // Pass necessary information to OverlayView for drawing on the canvas
                 fragmentCameraBinding.overlayView.setResults(
@@ -247,9 +238,6 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
                     resultBundle.inputImageWidth,
                     RunningMode.LIVE_STREAM
                 )
-
-
-
                 // Force a redraw
                 fragmentCameraBinding.overlayView.invalidate()
             }
@@ -266,10 +254,16 @@ class CameraFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
 //            }
         }
     }
+    private fun releaseCameraResources() {
+        backgroundExecutor.shutdown()
+        try {
+            backgroundExecutor.awaitTermination(1000, TimeUnit.MILLISECONDS)
+        } catch (e: InterruptedException) {
+            Log.e(TAG, "Error shutting down executor", e)
+        }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        val overlayView = fragmentCameraBinding.overlayView
-        overlayView.releaseSound()
+        if(::poseLandmarkerHelper.isInitialized) {
+            poseLandmarkerHelper.clearPoseLandmarker()
+        }
     }
 }
