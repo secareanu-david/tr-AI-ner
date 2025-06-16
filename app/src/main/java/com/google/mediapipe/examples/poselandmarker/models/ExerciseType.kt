@@ -22,7 +22,7 @@ enum class ExerciseType(val id: Int, val displayName: String) : Parcelable {
     fun getStartTargetAngle(joint: String): Float = when (this) {
         PUSH_UPS -> when (joint) {
             "elbow"    -> 170f
-            "shoulder" -> 70f
+            "shoulder" -> 60f
             else       -> 180f
         }
         SQUATS -> when (joint) {
@@ -41,7 +41,7 @@ enum class ExerciseType(val id: Int, val displayName: String) : Parcelable {
             else       -> 180f
         }
         TRICEPS_EXTENSIONS -> when (joint) {
-            "elbow"    -> 40f
+            "elbow"    -> 50f
             "shoulder" -> 10f
             else       -> 180f
         }
@@ -63,8 +63,8 @@ enum class ExerciseType(val id: Int, val displayName: String) : Parcelable {
     /** Finish‐position target angles (top of curl / bottom of squat / lowest push-up). */
     fun getFinishTargetAngle(joint: String): Float = when (this) {
         PUSH_UPS -> when (joint) {
-            "elbow"    -> 65f
-            "shoulder" -> 20f
+            "elbow"    -> 80f
+            "shoulder" -> 10f
             else       -> 180f
         }
         SQUATS -> when (joint) {
@@ -85,7 +85,9 @@ enum class ExerciseType(val id: Int, val displayName: String) : Parcelable {
 
         TRICEPS_EXTENSIONS -> when (joint) {
             "elbow"    -> 170f
-            "shoulder" -> 0f
+            "shoulder" -> 20f
+            "knee" -> 160f
+            "hip" -> 150f
             else       -> 180f
         }
         EASY_WORKOUT -> when (joint) {

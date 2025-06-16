@@ -83,7 +83,7 @@ class ExerciseClassifierHelper private constructor(
         val noneProb = if (noneIndex != -1) probs[noneIndex] else 0f
 
         return ClassificationResult(
-            label = if (confidence < 0.8f || noneProb > 0.7f) "None" else labels[maxIdx],
+            label = if (noneProb > 0.5f && confidence < 0.5f) "None" else labels[maxIdx],
             confidence = confidence,
             probabilities = probs.toList()
         )

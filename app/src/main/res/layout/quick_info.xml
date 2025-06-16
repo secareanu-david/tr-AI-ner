@@ -23,6 +23,12 @@
                 android:src="@drawable/banner_logo_no_bg" />
         </androidx.appcompat.widget.Toolbar>
 
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_below="@id/toolbar"
+            android:layout_marginTop="30dp"
+            android:fillViewport="true">
         <LinearLayout
             android:id="@+id/content_layout"
             android:layout_width="match_parent"
@@ -78,5 +84,6 @@
                 android:scaleType="fitCenter"
                 android:src="@drawable/btn_go" />
         </LinearLayout>
+        </ScrollView>
     </RelativeLayout>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

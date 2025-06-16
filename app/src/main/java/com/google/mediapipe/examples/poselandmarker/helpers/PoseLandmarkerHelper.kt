@@ -348,9 +348,9 @@ class PoseLandmarkerHelper(
 
         const val DELEGATE_CPU = 0
         const val DELEGATE_GPU = 1
-        const val DEFAULT_POSE_DETECTION_CONFIDENCE = 0.6F
-        const val DEFAULT_POSE_TRACKING_CONFIDENCE = 0.6F
-        const val DEFAULT_POSE_PRESENCE_CONFIDENCE = 0.6F
+        const val DEFAULT_POSE_DETECTION_CONFIDENCE = 0.8F
+        const val DEFAULT_POSE_TRACKING_CONFIDENCE = 0.7F
+        const val DEFAULT_POSE_PRESENCE_CONFIDENCE = 0.8F
         const val OTHER_ERROR = 0
         const val GPU_ERROR = 1
         const val MODEL_POSE_LANDMARKER_FULL = 0

@@ -44,8 +44,10 @@ object ExerciseHelper {
             Triple(11, 13, 15), Triple(12, 14, 16)   // elbows
         )
         ExerciseType.EASY_WORKOUT, ExerciseType.ADVANCED_WORKOUT, ExerciseType.CUSTOM_WORKOUT -> listOf(
+            Triple(23, 11, 13), Triple(24, 12, 14),
             Triple(11, 13, 15), Triple(12, 14, 16),
-            Triple(23, 25, 27), Triple(24, 26, 28)
+            Triple(23, 25, 27), Triple(24, 26, 28),
+            Triple(11, 23, 25), Triple(12, 24, 26)
         )
     }
 
@@ -103,7 +105,7 @@ object ExerciseHelper {
     fun getTorsoOrientation(
         hip: NormalizedLandmark,
         shoulder: NormalizedLandmark,
-        thresholdRatio: Float = 1.0f
+        thresholdRatio: Float = 1.2f
     ): String {
         val dx = shoulder.x() - hip.x()
         val dy = shoulder.y() - hip.y()

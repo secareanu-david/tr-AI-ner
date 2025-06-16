@@ -22,7 +22,6 @@ import java.util.*
 class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
 
     private var results: PoseLandmarkerResult? = null
-    private var repCount = 0
     private var inStartPosition = false
 
     private var lastPositionChangeTime = 0L
@@ -43,11 +42,15 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
     private var imageHeight = 1
 
     private var exerciseClassifier: ExerciseClassifierHelper? = null
+    private var lastDetectedLabel: String? = null
+    private var lastValidDetectionTime: Long = 0
+    private var hadNoneDetectionSinceLastValid = false
+
+    var allDone = false;
 
     var currentExercise: ExerciseType = ExerciseType.PUSH_UPS
         set(value) {
             field = value
-            repCount = 0
             inStartPosition = false
             lastPositionChangeTime = 0L
             lastInstructionChangeTime = 0L
@@ -79,14 +82,15 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         val allPoses = results?.landmarks() ?: return
         if (allPoses.isEmpty()) return
 
-        if (currentExercise.displayName.contains("Workout")) {
+
+        if (currentExercise.displayName.contains("Workout")&&!allDone) {
             results?.landmarks()?.forEach { landmarks ->
                 val now = System.currentTimeMillis()
                 // Check classifier initialization
                 if (exerciseClassifier == null) return
 
                 // Validate required landmarks
-                val requiredIndices = listOf(11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28)
+                val requiredIndices = listOf( 23, 24, 25, 26)
                 if (requiredIndices.any { idx ->
                         idx >= landmarks.size ||
                                 landmarks[idx].visibility().get() < 0.7f ||
@@ -94,6 +98,14 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
                     }) {
                     return
                 }
+                DrawingHelper.drawJointAngles(
+                    canvas, landmarks, currentExercise,
+                    scaleFactor, imageWidth, imageHeight
+                )
+                displayedInstruction = exerciseList.joinToString("\n") { e ->
+                    "${e.type.displayName}: ${e.reps} reps"
+                }
+                (context as? MainActivity)?.viewModel?.setCurrentInstruction(displayedInstruction)
 
                 // Calculate angles
                 val rightShoulderAngle =
@@ -117,7 +129,7 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
                 val isHorizontal =
                     ExerciseHelper.getTorsoOrientation(landmarks[23], landmarks[11]) == "HORIZONTAL"
 
-                if (now - lastInstructionChangeTime > instructionCooldown) {
+                if (now - lastInstructionChangeTime > 0) {
                     // Classify exercise
                     val result = exerciseClassifier!!.classify(
                         rightShoulderAngle,
@@ -130,9 +142,47 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
                         leftKneeAngle,
                         isHorizontal
                     )
-                    displayedInstruction = "Detected: ${result.label}"
-                    lastInstructionChangeTime = now
-                    handleInstruction(displayedInstruction)
+                    val detectedLabel = result.label
+
+                    when {
+                        detectedLabel != "None" && hadNoneDetectionSinceLastValid -> {
+                            // New valid exercise detected
+                            if (now - lastValidDetectionTime > 1000 ) {
+                                // Only decrement if we had a None detection and it's been >1 second
+                                exerciseList = exerciseList.map { entry ->
+                                    if (entry.type.displayName == detectedLabel && entry.reps > 0) {
+                                        val updated = entry.copy(reps = entry.reps - 1)
+                                        handleWorkoutInstruction(updated.type.displayName, updated.reps)
+                                        updated
+                                    } else {
+                                        entry
+                                    }
+                                }
+
+                                // Check if every exercise has reached 0 reps
+                                allDone = exerciseList.all { it.reps == 0 }
+
+                                if (allDone) {
+                                    displayedInstruction = "Well done!"
+                                    TtsHelper.speak(displayedInstruction)
+                                } else {
+                                    exerciseList.joinToString("\n") { e ->
+                                        "${e.type.displayName}: ${e.reps} reps"
+                                    }
+                                }
+                                (context as? MainActivity)?.viewModel?.setCurrentInstruction(displayedInstruction)
+                                lastInstructionChangeTime = now
+                            }
+
+                            // Update tracking variables
+                            lastValidDetectionTime = now
+                            hadNoneDetectionSinceLastValid = false
+                            lastDetectedLabel = detectedLabel
+                        }
+                        detectedLabel == "None" -> {
+                            hadNoneDetectionSinceLastValid = true
+                        }
+                    }
                 }
             }
         }
@@ -184,6 +234,13 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
             )
         }
 
+    private fun handleWorkoutInstruction(exercise:String, reps:Int){
+        val instr = "$exercise ${reps} reps"
+        soundPool.play(soundId, 1f, 1f, 0, 0, 1f)
+        instructionListener?.invoke(instr)
+        TtsHelper.speak(instr)
+    }
+
     private fun handleInstruction(instr: String) {
         val now = System.currentTimeMillis()
         when (instr) {
@@ -196,9 +253,7 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
 
             "Good Form! Go back to starting position" -> {
                 if (inStartPosition && now - lastPositionChangeTime > positionCooldown) {
-                    repCount++
                     soundPool.play(soundId, 1f, 1f, 0, 0, 1f)
-                    repCountListener?.invoke(repCount)
                     inStartPosition = false
                     lastPositionChangeTime = now
                 }
