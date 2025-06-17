@@ -1,0 +1,211 @@
+package com.trainer.app.fragment
+
+import android.net.Uri
+import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
+import com.trainer.app.MainViewModel
+import com.trainer.app.helpers.PoseLandmarkerHelper
+import com.trainer.app.databinding.FragmentGalleryBinding
+import com.google.mediapipe.tasks.vision.core.RunningMode
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+
+class GalleryFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
+
+    enum class MediaType {
+        VIDEO,
+        UNKNOWN
+    }
+
+    private var _fragmentGalleryBinding: FragmentGalleryBinding? = null
+    private val fragmentGalleryBinding
+        get() = _fragmentGalleryBinding!!
+    private lateinit var poseLandmarkerHelper: PoseLandmarkerHelper
+    private val viewModel: MainViewModel by activityViewModels()
+
+    /** Blocking ML operations are performed using this executor */
+    private lateinit var backgroundExecutor: ScheduledExecutorService
+
+    private val getContent =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            uri?.let { mediaUri ->
+                when (val mediaType = loadMediaType(mediaUri)) {
+                    MediaType.VIDEO -> runDetectionOnVideo(mediaUri)
+                    else -> {
+                        updateDisplayView(MediaType.UNKNOWN)
+                        Toast.makeText(
+                            requireContext(),
+                            "Please select a video file",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+        }
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        _fragmentGalleryBinding = FragmentGalleryBinding.inflate(inflater, container, false)
+        return fragmentGalleryBinding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        // Set up exercise type observer
+        viewModel.currentExercise.observe(viewLifecycleOwner) { exerciseType ->
+            fragmentGalleryBinding.overlay.currentExercise = exerciseType
+        }
+
+        fragmentGalleryBinding.fabGetContent.setOnClickListener {
+            getContent.launch(arrayOf("video/*"))
+        }
+    }
+
+    override fun onPause() {
+        fragmentGalleryBinding.overlay.clear()
+        if (fragmentGalleryBinding.videoView.isPlaying) {
+            fragmentGalleryBinding.videoView.stopPlayback()
+        }
+        fragmentGalleryBinding.videoView.visibility = View.GONE
+        fragmentGalleryBinding.overlay.releaseSound()
+        super.onPause()
+    }
+
+    override fun onDestroyView() {
+        releaseResources()
+        _fragmentGalleryBinding = null
+        super.onDestroyView()
+    }
+
+    private fun releaseResources() {
+        backgroundExecutor.shutdown()
+        try {
+            backgroundExecutor.awaitTermination(1000, TimeUnit.MILLISECONDS)
+        } catch (e: InterruptedException) {
+            Log.e(TAG, "Error shutting down executor", e)
+        }
+
+        if(::poseLandmarkerHelper.isInitialized) {
+            poseLandmarkerHelper.clearPoseLandmarker()
+        }
+    }
+
+    private fun runDetectionOnVideo(uri: Uri) {
+        updateDisplayView(MediaType.VIDEO)
+
+        with(fragmentGalleryBinding.videoView) {
+            setVideoURI(uri)
+            setOnPreparedListener { it.setVolume(0f, 0f) }
+            requestFocus()
+        }
+
+        backgroundExecutor = Executors.newSingleThreadScheduledExecutor()
+        backgroundExecutor.execute {
+            poseLandmarkerHelper = PoseLandmarkerHelper(
+                context = requireContext(),
+                runningMode = RunningMode.VIDEO,
+                minPoseDetectionConfidence = viewModel.currentMinPoseDetectionConfidence,
+                minPoseTrackingConfidence = viewModel.currentMinPoseTrackingConfidence,
+                minPosePresenceConfidence = viewModel.currentMinPosePresenceConfidence,
+                currentDelegate = viewModel.currentDelegate,
+                poseLandmarkerHelperListener = this
+            )
+
+            activity?.runOnUiThread {
+                fragmentGalleryBinding.videoView.visibility = View.GONE
+                fragmentGalleryBinding.progress.visibility = View.VISIBLE
+            }
+
+            poseLandmarkerHelper.detectVideoFile(uri, VIDEO_INTERVAL_MS)
+                ?.let { resultBundle ->
+                    activity?.runOnUiThread { displayVideoResult(resultBundle) }
+                }
+                ?: run {
+                    Log.e(TAG, "Error running pose landmarker.")
+                    classifyingError()
+                }
+
+            poseLandmarkerHelper.clearPoseLandmarker()
+        }
+    }
+
+    private fun displayVideoResult(result: PoseLandmarkerHelper.ResultBundle) {
+        fragmentGalleryBinding.videoView.visibility = View.VISIBLE
+        fragmentGalleryBinding.progress.visibility = View.GONE
+        fragmentGalleryBinding.videoView.start()
+
+        val videoStartTimeMs = SystemClock.uptimeMillis()
+
+        backgroundExecutor.scheduleWithFixedDelay(
+            {
+                activity?.runOnUiThread {
+                    val videoElapsedTimeMs = SystemClock.uptimeMillis() - videoStartTimeMs
+                    val resultIndex = videoElapsedTimeMs.div(VIDEO_INTERVAL_MS).toInt()
+
+                    if (resultIndex >= result.results.size || !fragmentGalleryBinding.videoView.isPlaying) {
+                        backgroundExecutor.shutdown()
+                    } else {
+                        fragmentGalleryBinding.overlay.setResults(
+                            result.results[resultIndex],
+                            result.inputImageHeight,
+                            result.inputImageWidth,
+                            RunningMode.VIDEO
+                        )
+                    }
+                }
+            },
+            0,
+            VIDEO_INTERVAL_MS,
+            TimeUnit.MILLISECONDS
+        )
+    }
+
+    private fun updateDisplayView(mediaType: MediaType) {
+        fragmentGalleryBinding.videoView.visibility = if (mediaType == MediaType.VIDEO) View.VISIBLE else View.GONE
+        fragmentGalleryBinding.tvPlaceholder.visibility = if (mediaType == MediaType.UNKNOWN) View.VISIBLE else View.GONE
+    }
+
+    private fun loadMediaType(uri: Uri): MediaType {
+        return if (context?.contentResolver?.getType(uri)?.startsWith("video") == true) {
+            MediaType.VIDEO
+        } else {
+            MediaType.UNKNOWN
+        }
+    }
+
+    private fun classifyingError() {
+        activity?.runOnUiThread {
+            fragmentGalleryBinding.progress.visibility = View.GONE
+            updateDisplayView(MediaType.UNKNOWN)
+        }
+    }
+
+    override fun onError(error: String, errorCode: Int) {
+        classifyingError()
+        activity?.runOnUiThread {
+            Toast.makeText(requireContext(), error, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onResults(resultBundle: PoseLandmarkerHelper.ResultBundle) {
+        // No-op as we handle results in displayVideoResult
+    }
+
+    companion object {
+        private const val TAG = "GalleryFragment"
+        private const val VIDEO_INTERVAL_MS = 200L
+    }
+}
