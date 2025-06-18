@@ -63,7 +63,7 @@ class GalleryFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
+        backgroundExecutor = Executors.newSingleThreadScheduledExecutor()
         // Set up exercise type observer
         viewModel.currentExercise.observe(viewLifecycleOwner) { exerciseType ->
             fragmentGalleryBinding.overlay.currentExercise = exerciseType
@@ -87,7 +87,11 @@ class GalleryFragment : Fragment(), PoseLandmarkerHelper.LandmarkerListener {
     override fun onDestroyView() {
         releaseResources()
         _fragmentGalleryBinding = null
+        if (::backgroundExecutor.isInitialized && !backgroundExecutor.isShutdown) {
+            backgroundExecutor.shutdown()
+        }
         super.onDestroyView()
+
     }
 
     private fun releaseResources() {
