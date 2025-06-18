@@ -31,7 +31,6 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
 
     private var displayedInstruction = ""
 
-    private var repCountListener: ((Int) -> Unit)? = null
     private var instructionListener: ((String) -> Unit)? = null
 
     private val soundPool = SoundPool.Builder().setMaxStreams(1).build()
@@ -42,7 +41,6 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
     private var imageHeight = 1
 
     private var exerciseClassifier: ExerciseClassifierHelper? = null
-    private var lastDetectedLabel: String? = null
     private var lastValidDetectionTime: Long = 0
     private var hadNoneDetectionSinceLastValid = false
 
@@ -93,10 +91,6 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
                     }) {
                     return
                 }
-                DrawingHelper.drawJointAngles(
-                    canvas, landmarks, currentExercise,
-                    scaleFactor, imageWidth, imageHeight
-                )
                 displayedInstruction = exerciseList.joinToString("\n") { e ->
                     "${e.type.displayName}: ${e.reps} reps"
                 }
@@ -124,7 +118,7 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
                 val isHorizontal =
                     ExerciseHelper.getTorsoOrientation(landmarks[23], landmarks[11]) == "HORIZONTAL"
 
-                if (now - lastInstructionChangeTime > 0) {
+                if (now - lastInstructionChangeTime > 500) {
                     // Classify exercise
                     val result = exerciseClassifier!!.classify(
                         rightShoulderAngle,
@@ -172,7 +166,6 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
                             // Update tracking variables
                             lastValidDetectionTime = now
                             hadNoneDetectionSinceLastValid = false
-                            lastDetectedLabel = detectedLabel
                         }
                         detectedLabel == "None" -> {
                             hadNoneDetectionSinceLastValid = true
@@ -186,7 +179,17 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
                     val now = System.currentTimeMillis()
                     // Original exercise-specific logic
                     val anglesList = getCurrentAnglesList(landmarks)
-                    val candidate = ExerciseHelper.getFirstInstruction(
+                    var candidate:String
+                    val requiredIndices = listOf( 23, 24)
+                    if (requiredIndices.any { idx ->
+                            idx >= landmarks.size ||
+                                    landmarks[idx].visibility().get() < 0.7f ||
+                                    landmarks[idx].presence().get() < 0.4f
+                        }) {
+                        candidate="Step back!"
+                    }
+                    else
+                        candidate = ExerciseHelper.getFirstInstruction(
                         anglesList,
                         currentExercise,
                         inStartPhase = !inStartPosition
@@ -204,14 +207,14 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
                     )
 
                     DrawingHelper.drawSmoothConnections(
-                        canvas, landmarks, anglesMap, currentExercise,
+                        canvas, landmarks, anglesMap, !inStartPosition, currentExercise,
                         scaleFactor, imageWidth, imageHeight
                     )
 
-                    DrawingHelper.drawJointAngles(
-                        canvas, landmarks, currentExercise,
-                        scaleFactor, imageWidth, imageHeight
-                    )
+//                    DrawingHelper.drawJointAngles(
+//                        canvas, landmarks, currentExercise,
+//                        scaleFactor, imageWidth, imageHeight
+//                    )
                 }
             }
     }

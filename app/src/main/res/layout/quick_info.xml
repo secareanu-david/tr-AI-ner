@@ -38,7 +38,6 @@
             android:gravity="center_horizontal"
             android:orientation="vertical">
 
-            <!-- Title -->
             <TextView
                 android:id="@+id/title_text"
                 android:layout_width="wrap_content"
@@ -49,7 +48,6 @@
                 android:textSize="22sp"
                 android:textStyle="bold" />
 
-            <!-- Exercise Image -->
             <ImageView
                 android:id="@+id/exercise_image"
                 android:layout_width="wrap_content"
@@ -60,7 +58,6 @@
                 android:scaleType="fitCenter"
                 android:src="@drawable/hanging_man" />
 
-            <!-- Instruction Text -->
             <TextView
                 android:id="@+id/instruction_text"
                 android:layout_width="match_parent"
@@ -73,7 +70,6 @@
                 android:textColor="@android:color/white"
                 android:textSize="23sp" />
 
-            <!-- Next Button -->
             <ImageButton
                 android:id="@+id/next_button"
                 android:layout_width="150dp"

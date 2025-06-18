@@ -15,14 +15,6 @@ object ExerciseHelper {
         else   -> "joint"
     }
 
-    /** Leg landmarks indices */
-    private val LEG_LANDMARKS = setOf(
-        23, 24, // hips
-        25, 26, // knees
-        27, 28, // ankles
-        29, 30, 31, 32 // feet
-    )
-
     /** Which triples to track per exercise. */
     fun getRelevantJoints(ex: ExerciseType) = when (ex) {
         ExerciseType.PUSH_UPS -> listOf(
@@ -51,12 +43,6 @@ object ExerciseHelper {
         )
     }
 
-    /** Check if any leg landmark is not visible */
-    fun isAnyLegLandmarkSeen(visibleJoints: Set<Int>): Boolean {
-        // Check if any leg landmark is missing
-        return LEG_LANDMARKS.any { it in visibleJoints }
-    }
-
     /** How much angle deviation we tolerate. */
     fun getMaxDeviation(ex: ExerciseType) = when (ex) {
         ExerciseType.PUSH_UPS    -> 30f
@@ -76,17 +62,19 @@ object ExerciseHelper {
         return ex.getFinishTargetAngle(name)
     }
 
+    fun getStartTargetAngleForConnection(
+        ex: ExerciseType,
+        conn: Set<Int>
+    ): Float {
+        val name = jointNameForIndex(conn.first { it in listOf(11,12,13,14,23,24,25,26) })
+        return ex.getStartTargetAngle(name)
+    }
+
     fun getFirstInstruction(
         angles: List<Triple<String, Float, Offset>>,
         ex: ExerciseType,
-        inStartPhase: Boolean,
-        visibleJoints: Set<Int> = emptySet()
+        inStartPhase: Boolean
     ): String {
-        // Check if any leg landmark is seen
-        if (isAnyLegLandmarkSeen(visibleJoints)) {
-            return "Step back!"
-        }
-
         val threshold = getMaxDeviation(ex)
         val targetFn = if (inStartPhase)
             { joint: String -> ex.getStartTargetAngle(joint) }
@@ -104,12 +92,11 @@ object ExerciseHelper {
 
     fun getTorsoOrientation(
         hip: NormalizedLandmark,
-        shoulder: NormalizedLandmark,
-        thresholdRatio: Float = 1.2f
+        shoulder: NormalizedLandmark
     ): String {
         val dx = shoulder.x() - hip.x()
         val dy = shoulder.y() - hip.y()
-        return if (abs(dx) > abs(dy) * thresholdRatio) {
+        return if (abs(dx) > abs(dy) * 1.2f) {
             "HORIZONTAL"
         } else {
             "VERTICAL"

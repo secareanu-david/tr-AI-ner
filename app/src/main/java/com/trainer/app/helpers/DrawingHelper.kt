@@ -23,6 +23,7 @@ object DrawingHelper {
         canvas: Canvas,
         landmarks: List<NormalizedLandmark>,
         anglesMap: Map<Set<Int>, Float>,
+        inStartPhase : Boolean,
         currentExercise: ExerciseType,
         scaleFactor: Float,
         imageWidth: Int,
@@ -32,7 +33,13 @@ object DrawingHelper {
         ExerciseHelper.getRelevantJoints(currentExercise).forEach { (a, b, c) ->
             listOf(setOf(a, b), setOf(b, c)).forEach { conn ->
                 val angle = anglesMap[conn] ?: return@forEach
-                val target = ExerciseHelper.getFinishTargetAngleForConnection(currentExercise, conn)
+                var target:Float
+                if (inStartPhase) {
+                    target=ExerciseHelper.getFinishTargetAngleForConnection(currentExercise, conn)
+                }
+                else {
+                    target=ExerciseHelper.getStartTargetAngleForConnection(currentExercise, conn)
+                }
                 val deviation = kotlin.math.abs(angle - target)
                 val ratio = 1f/180f * deviation
                 linePaint.color = ColorUtils.blendColors(Color.RED, Color.GREEN, ratio)
