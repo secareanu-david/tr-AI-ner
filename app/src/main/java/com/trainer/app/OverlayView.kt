@@ -1,10 +1,12 @@
 package com.trainer.app
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Canvas
 import android.media.SoundPool
 import android.util.AttributeSet
 import android.view.View
+import androidx.core.content.ContentProviderCompat.requireContext
 import com.trainer.app.helpers.DrawingHelper
 import com.trainer.app.helpers.ExerciseClassifierHelper
 import com.trainer.app.helpers.ExerciseHelper
@@ -15,11 +17,19 @@ import com.trainer.app.utils.PoseUtils
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarkerResult
+import com.trainer.app.auth.ProfileActivity
+import com.trainer.app.helpers.UserManagement
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 import java.util.*
 
 class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
+
+    private val uiScope = CoroutineScope(Dispatchers.Main)
 
     private var results: PoseLandmarkerResult? = null
     private var inStartPosition = false
@@ -154,6 +164,16 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
                                 if (allDone) {
                                     displayedInstruction = "Well done!"
                                     TtsHelper.speak(displayedInstruction)
+
+                                    uiScope.launch {
+                                        // 1) adaugă workout-ul pentru azi
+                                        UserManagement.addWorkout(context)
+
+                                        // 2) lansează ProfileActivity
+                                        val intent = Intent(context, ProfileActivity::class.java)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        context.startActivity(intent)
+                                    }
                                 } else {
                                     exerciseList.joinToString("\n") { e ->
                                         "${e.type.displayName}: ${e.reps} reps"
@@ -284,8 +304,9 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
     fun releaseSound() = soundPool.release()
 
     override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        uiScope.coroutineContext.cancelChildren()
         exerciseClassifier?.close()
         exerciseClassifier = null
-        super.onDetachedFromWindow()
     }
 }

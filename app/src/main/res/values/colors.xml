@@ -14,8 +14,9 @@
     <color name="icFocused">#DDFFFFFF</color>
     <color name="icPressed">#AAFFFFFF</color>
     <color name="primaryColor">#2196F3</color>
-    <color name="accentColor">#7540DE</color>
+    <color name="appPurple">#7540DE</color>
     <color name="white">#FFFFFFFF</color>
     <color name="appBlack">#192B38</color>
     <color name="appBlue">#009688</color>
+    <color name="gray">#808080</color>
 </resources>

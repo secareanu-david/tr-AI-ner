@@ -50,16 +50,75 @@
             android:layout_marginBottom="48dp"/>
 
         <Button
-            android:id="@+id/btn_start"
+            android:id="@+id/btn_guest"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="START"
+            android:text="GUEST MODE"
             android:textSize="24sp"
             android:paddingHorizontal="48dp"
             android:paddingVertical="16dp"
-            android:backgroundTint="@color/accentColor"
+            android:backgroundTint="@color/appPurple"
             android:textColor="@color/white"
             android:elevation="8dp"/>
+
+        <Button
+            android:id="@+id/btn_register"
+            android:layout_width="250dp"
+            android:layout_height="70dp"
+            android:text="REGISTER"
+            android:textSize="24sp"
+            android:layout_marginTop="15dp"
+            android:backgroundTint="@color/appPurple"
+            android:textColor="@color/white"
+            android:elevation="8dp"/>
+        <Button
+            android:id="@+id/btn_login"
+            android:layout_width="250dp"
+            android:layout_height="70dp"
+            android:text="LOGIN"
+            android:textSize="24sp"
+            android:backgroundTint="@color/appPurple"
+            android:textColor="@color/white"
+            android:elevation="8dp"/>
+
+        <Button
+            android:id="@+id/btn_start_logged"
+            android:layout_width="250dp"
+            android:layout_height="70dp"
+            android:text="START"
+            android:visibility="gone"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            android:layout_marginTop="200dp"
+            android:backgroundTint="@color/appPurple"
+            android:textColor="@color/white"/>
+
+        <Button
+            android:id="@+id/btn_logout"
+            android:layout_width="250dp"
+            android:layout_height="70dp"
+            android:text="LOGOUT"
+            android:visibility="gone"
+            app:layout_constraintTop_toBottomOf="@id/btn_start_logged"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            android:layout_marginTop="16dp"
+            android:backgroundTint="@color/appPurple"
+            android:textColor="@color/white"/>
     </LinearLayout>
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/fab_profile"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_margin="16dp"
+        android:contentDescription="Go to profile"
+        android:src="@drawable/ic_profile"
+        android:scaleX="1.3"
+        android:scaleY="1.3"
+
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"/>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
