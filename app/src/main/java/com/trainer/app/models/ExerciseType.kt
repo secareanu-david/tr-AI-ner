@@ -7,7 +7,7 @@ import kotlinx.parcelize.Parcelize
 enum class ExerciseType(val id: Int, val displayName: String) : Parcelable {
     PUSH_UPS(0, "Push Ups"),
     SQUATS(1, "Squats"),
-    PULL_UPS(2, "Pull Ups"),
+    PULL_UPS(2, "Pull ups"),
     BICEP_CURLS(3, "Bicep Curls"),
     TRICEPS_EXTENSIONS(4, "Triceps Extensions"),
     EASY_WORKOUT(5, "Easy Workout"),
