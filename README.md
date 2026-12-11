@@ -1,38 +1,80 @@
-# MediaPipe Tasks Pose Landmark Detection Android Demo
+# tr-AI-ner
 
-### Overview
+**An Android personal trainer that watches you exercise through the camera and corrects your form in real time.**
 
-This is a camera app that can detects landmarks on a person either from continuous camera frames seen by your device's back camera, an image, or a video from the device's gallery using a custom **task** file.
+Point the phone at yourself and start moving. The app detects your body pose, recognises which exercise you are doing, compares your joint angles with the target angles for that exercise, and tells you out loud what to fix. It counts your repetitions, plays a sound when you complete one, and saves your progress to your profile.
 
-The task file is downloaded by a Gradle script when you build and run the app. You don't need to do any additional steps to download task files into the project explicitly unless you wish to use your own landmark detection task. If you do use your own task file, place it into the app's *assets* directory.
+> B.Sc. thesis project, Applied Computer Science, Transilvania University of Brasov.
 
-This application should be run on a physical Android device to take advantage of the camera.
+<!-- Add screenshots here, for example:
+<p align="center"><img src="docs/screenshot-camera.png" width="250"> <img src="docs/screenshot-profile.png" width="250"></p>
+-->
 
-## Build the demo using Android Studio
+## Features
 
-### Prerequisites
+- **Live pose tracking** from the back camera with a skeleton overlay on top of the video
+- **Automatic exercise recognition** for push-ups, squats, pull-ups, bicep curls and triceps extensions
+- **Form correction:** joint angles are compared with the target start and finish positions of the exercise, and the skeleton is colour-coded to show what is right or wrong
+- **Voice coaching:** spoken instructions such as "Bend your elbow" or "Straighten your knee" through text-to-speech
+- **Repetition counting** against a target, with a sound when you finish a rep
+- **Ready-made workouts:** Easy (bicep curls 12, triceps extensions 15), Advanced (pull-ups 10, push-ups 15, squats 20) and Custom
+- **Accounts and progress:** register and log in, and see your workout history as a bar chart on your profile. Progress is stored locally and synced to the cloud when you are online
+- **Gallery mode:** run pose detection on an image or a video from your phone
+- **Selectable pose model** (lite, full or heavy) and confidence thresholds, to trade speed for accuracy
 
-*   The **[Android Studio](https://developer.android.com/studio/index.html)** IDE. This sample has been tested on Android Studio Dolphin.
+## How it works
 
-*   A physical Android device with a minimum OS version of SDK 24 (Android 7.0 -
-    Nougat) with developer mode enabled. The process of enabling developer mode
-    may vary by device.
+```
+Camera frame (CameraX)
+   -> MediaPipe Pose Landmarker (body landmarks)
+   -> joint angles: shoulders, elbows, hips, knees (left and right) + torso orientation
+   -> exercise classifier (custom MLP, TensorFlow Lite): push-up / squat / pull-up / bicep curl / triceps extension / none
+   -> angle check against the exercise's target positions
+   -> coloured overlay + spoken feedback + repetition count
+```
 
-### Building
+The exercise classifier is a small neural network trained with Keras on joint angles. It takes 9 inputs (8 joint angles and a horizontal-body flag) and outputs one of six classes. It is exported to TensorFlow Lite and runs fully on the device, so recognition works without an internet connection.
 
-*   Open Android Studio. From the Welcome screen, select Open an existing
-    Android Studio project.
+## Built with
 
-*   From the Open File or Project window that appears, navigate to and select
-    the mediapipe/examples/pose_landmarker/android directory. Click OK. You may
-    be asked if you trust the project. Select Trust.
+| Area | Tools |
+|---|---|
+| Language | Kotlin |
+| Platform | Android (min SDK 24, target SDK 35), Gradle, View Binding, Navigation component |
+| Camera | CameraX |
+| Pose estimation | MediaPipe Tasks Vision (Pose Landmarker) |
+| Exercise classifier | Keras MLP converted to TensorFlow Lite, run with LiteRT |
+| Voice feedback | Android Text-to-Speech |
+| Accounts and sync | Firebase Authentication, Cloud Firestore |
+| Local storage | Room (offline use) |
+| UI | Material Components, Lottie animations, MPAndroidChart |
 
-*   If it asks you to do a Gradle Sync, click OK.
+## Getting started
 
-*   With your Android device connected to your computer and developer mode
-    enabled, click on the green Run arrow in Android Studio.
+**Requirements:** Android Studio and a physical Android device running Android 7.0 (API 24) or later with developer mode enabled. The camera features need a real device.
 
-### Models used
+1. Clone the repository: `git clone https://github.com/secareanu-david/tr-AI-ner.git`
+2. Open the project folder in Android Studio and let Gradle sync. The MediaPipe pose models are downloaded automatically by `app/download_tasks.gradle`.
+3. Connect your phone and run the app.
+4. To use accounts and sync with your own backend, create a Firebase project (Authentication and Firestore) and replace `app/google-services.json` with your own file.
 
-Downloading, extraction, and placing the models into the *assets* folder is
-managed automatically by the **download.gradle** file.
+## Project structure
+
+```
+app/src/main/
+  java/com/trainer/app/
+    helpers/      pose detection, exercise classifier, angle logic, text-to-speech, user data
+    fragment/     camera and gallery screens
+    auth/         login, registration, profile
+    models/       exercises, workouts, user entities
+    utils/        pose maths, colours, network checks
+  assets/         exercise_classifier.tflite, labels.json, MediaPipe pose models
+```
+
+## Credits
+
+The pose detection pipeline is adapted from the MediaPipe Pose Landmarker Android example by Google (Apache License 2.0).
+
+## Author
+
+David-Daniel Secareanu, [GitHub](https://github.com/secareanu-david), [LinkedIn](https://linkedin.com/in/david-secareanu339711b7)
